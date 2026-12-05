@@ -1,0 +1,3259 @@
+// The prelude, a declaration file (section 10, Declaration files): every type and function
+// signature the checker binds in every module (section 11 and stdlib.md), with the doc comments
+// ant doc and editors show. The runtime binds the same names to Go implementations; a test keeps
+// the two in step. println with no argument, the twelve conversions, and len are built into the
+// checker; their declarations here give their shape and their docs. A section label that names a
+// namespace, followed by an empty comment line and a paragraph, as in "// Array", holds the
+// namespace's doc.
+//
+// An example is a run of indented lines in a doc (doc.md, section 2). A line that ends in two or
+// more spaces and "// value" is a case: tests/prelude_examples_test.go evaluates the example as a
+// library table (tests/stdlib/README.md), and the value must render as written, so a value that
+// differs between runs goes in the prose instead. An example with no case is only type-checked,
+// as the body of a script, and may use names it does not define, placeholders such as handle or
+// job.
+
+// Ok is the success case of a [Result], holding its value.
+type Ok[T] = { value: T }
+
+// Err is the failure case of a [Result], holding its error.
+type Err[E] = { error: E }
+
+// Result is the outcome of an operation that can fail: an [Ok] with a value or an [Err] with an
+// error. Test it with is, or use the Result functions.
+//
+//     if r is Ok { println(r.value) } else { println(r.error.message) }
+type Result[T, E] = Ok[T] | Err[E]
+
+// Error is the error the standard library returns in an [Err]: a message for a person to read,
+// and a kind for the program where the library can say what failed, null otherwise.
+// [Error.wrap] and [Result.wrapErr] add context in front of the message and keep the kind.
+//
+//     if r is Err && r.error.kind is Error.NotExist { println("no config, using the defaults") }
+type Error = { message: string, kind: Error.Kind | null = null }
+
+// Error.Kind is what failed, for the failures of the OS that Go tells apart on every platform.
+// Test it with is, on the result of the call it is about: a kind survives [Error.wrap].
+type Error.Kind = Error.NotExist | Error.Exist | Error.Permission
+
+// Error.NotExist is the kind of an error for a path that nothing is at.
+type Error.NotExist = {}
+
+// Error.Exist is the kind of an error for a path that something is at already, as a write with
+// replace: false finds, and for a directory that is not empty.
+type Error.Exist = {}
+
+// Error.Permission is the kind of an error for an operation the OS denied.
+type Error.Permission = {}
+
+// Panic is a panic that [Panic.catch] stopped: its message and the goroutine's stack when it
+// began, innermost frame first.
+type Panic = { message: string, trace: Array[Panic.Frame] }
+
+// Panic.Frame is one frame of a panic's trace: the function, the path of its module, and the line
+// and column, counted from 1, of the panic in the first frame and of a call in the others.
+type Panic.Frame = { function: string, path: string, line: int, column: int }
+
+// Entry is a key and its value, as a map yields them.
+type Entry[K, V] = { key: K, value: V }
+
+// Indexed is an element with its index, as [Array.entries] yields them.
+type Indexed[T] = { index: int, value: T }
+
+// Seq is a sequence: a function that pushes each element to yield, in order, until yield returns
+// false or the elements run out. A for loop iterates one directly.
+type Seq[T] = func(func(T): bool): void
+
+// Integer is any of the eight sized integer types; int and byte are among them.
+type Integer = int8 | int16 | int32 | int64 | uint8 | uint16 | uint32 | uint64
+
+// Number is any integer or floating-point type.
+type Number = Integer | float32 | float64
+
+// Ordered is the numbers and string, the built-in types that < and > compare.
+type Ordered = Number | string
+
+// print writes String.from(value) to standard output, with no newline. Output is not buffered, so
+// it comes out in program order. A failed write is ignored, except a broken pipe, which ends the
+// program with status 141 as SIGPIPE does; File.writeLine(Os.stdout(), …) reports other errors.
+func print[T](value: T): void
+
+// println writes String.from(value) and a newline to standard output. println() with no argument
+// writes only the newline.
+func println[T](value: T): void
+
+// eprint writes String.from(value) to standard error, with no newline. Neither stream is buffered,
+// so the two interleave in program order.
+func eprint[T](value: T): void
+
+// eprintln writes String.from(value) and a newline to standard error, for a warning or a usage
+// line. eprintln() with no argument writes only the newline.
+func eprintln[T](value: T): void
+
+// panic stops the current goroutine with message, running its deferred blocks on the way out,
+// unless a [Panic.catch] on the way stops it. A panic in the main goroutine ends the program with
+// exit status 1.
+func panic(message: string): never
+
+// assert panics when cond is false, with a message that quotes the condition, shows the values
+// it was computed from, and ends with message when it is not empty. message is evaluated only
+// then. assert is not a value: it can only be called by name.
+func assert(cond: bool, message: string = ""): void
+
+// Conversions
+
+// int8 converts x to int8 exactly. It panics if x is out of range, has a fraction, or is NaN or
+// infinite; int8(Math.trunc(x)) truncates. x may also be a named primitive over a number.
+func int8[T: Number](x: T): int8
+
+// int16 converts x to int16 exactly. It panics if x is out of range, has a fraction, or is NaN or
+// infinite; int16(Math.trunc(x)) truncates. x may also be a named primitive over a number.
+func int16[T: Number](x: T): int16
+
+// int32 converts x to int32 exactly. It panics if x is out of range, has a fraction, or is NaN or
+// infinite; int32(Math.trunc(x)) truncates. x may also be a named primitive over a number.
+func int32[T: Number](x: T): int32
+
+// int64 converts x to int64 exactly. It panics if x is out of range, has a fraction, or is NaN or
+// infinite; int64(Math.trunc(x)) truncates. x may also be a named primitive over a number.
+func int64[T: Number](x: T): int64
+
+// uint8 converts x to uint8 exactly. It panics if x is out of range, has a fraction, or is NaN or
+// infinite; uint8(Math.trunc(x)) truncates. x may also be a named primitive over a number.
+func uint8[T: Number](x: T): uint8
+
+// uint16 converts x to uint16 exactly. It panics if x is out of range, has a fraction, or is NaN or
+// infinite; uint16(Math.trunc(x)) truncates. x may also be a named primitive over a number.
+func uint16[T: Number](x: T): uint16
+
+// uint32 converts x to uint32 exactly. It panics if x is out of range, has a fraction, or is NaN or
+// infinite; uint32(Math.trunc(x)) truncates. x may also be a named primitive over a number.
+func uint32[T: Number](x: T): uint32
+
+// uint64 converts x to uint64 exactly. It panics if x is out of range, has a fraction, or is NaN or
+// infinite; uint64(Math.trunc(x)) truncates. x may also be a named primitive over a number.
+func uint64[T: Number](x: T): uint64
+
+// float32 converts x to float32, rounding to the nearest value it holds; it never panics. x may
+// also be a named primitive over a number.
+func float32[T: Number](x: T): float32
+
+// float64 converts x to float64, rounding to the nearest value it holds; it never panics. x may
+// also be a named primitive over a number.
+func float64[T: Number](x: T): float64
+
+// int converts x to int, which is int64, exactly. It panics if x is out of range, has a fraction,
+// or is NaN or infinite; int(Math.trunc(x)) truncates. x may also be a named primitive over a
+// number.
+func int[T: Number](x: T): int
+
+// byte converts x to byte, which is uint8, exactly. It panics if x is out of range, has a fraction,
+// or is NaN or infinite; byte(Math.trunc(x)) truncates. x may also be a named primitive over a
+// number.
+func byte[T: Number](x: T): byte
+
+// string returns the string x holds: x is a string or a named primitive over string, which it
+// unwraps. It does not format other values; [String.from] does.
+func string(x: string): string
+
+// bool returns the bool x holds: x is a bool or a named primitive over bool, which it unwraps.
+func bool(x: bool): bool
+
+// len returns the size of x: an array's elements, a map's entries, a set's members, a string's code
+// points, the bytes of Bytes, or the values a channel buffers now. x may also be a named primitive
+// over string, which it unwraps.
+func len[T](x: T): int
+
+// Array
+//
+// Array holds the functions of the built-in array type Array[T], dense and growable. xs[i] reads
+// and xs[i] = v writes, both panicking when i is out of range; indices are ints from 0, and ranges
+// are half-open, from inclusive and to exclusive. A function whose doc says it mutates xs changes
+// it in place; every other returns a new array.
+
+// Array.length returns the number of elements in xs.
+func Array.length[T](xs: Array[T]): int
+
+// Array.isEmpty reports whether xs has no elements.
+func Array.isEmpty[T](xs: Array[T]): bool
+
+// Array.get returns element i of xs, or null when i is out of range. Unlike xs[i], it never panics.
+func Array.get[T](xs: Array[T], i: int): T | null
+
+// Array.first returns the first element of xs, or null when xs is empty.
+func Array.first[T](xs: Array[T]): T | null
+
+// Array.last returns the last element of xs, or null when xs is empty.
+func Array.last[T](xs: Array[T]): T | null
+
+// Array.push appends v to the end of xs. It mutates xs.
+func Array.push[T](xs: Array[T], v: T): void
+
+// Array.extend appends the elements of ys to the end of xs, in order, as ys was at the call, so
+// Array.extend(xs, xs) doubles xs. It mutates xs.
+//
+//     Array.extend(args, ["-o", out])
+func Array.extend[T](xs: Array[T], ys: Array[T]): void
+
+// Array.pop removes and returns the last element of xs, or returns null when xs is empty. It
+// mutates xs.
+func Array.pop[T](xs: Array[T]): T | null
+
+// Array.insert inserts v into xs so that it becomes element i, shifting later elements up. It
+// mutates xs. It panics if i is outside 0 ..= length, so i equal to the length appends.
+func Array.insert[T](xs: Array[T], i: int, v: T): void
+
+// Array.removeAt removes element i from xs and returns it, shifting later elements down. It mutates
+// xs. It panics if i is out of range.
+func Array.removeAt[T](xs: Array[T], i: int): T
+
+// Array.slice returns a new array of the elements of xs from index from up to but excluding to. It
+// panics if from > to, or if either is outside 0 ..= length.
+//
+//     Array.slice([10, 20, 30, 40], 1, 3)   // [20, 30]
+func Array.slice[T](xs: Array[T], from: int, to: int): Array[T]
+
+// Array.concat returns a new array holding the elements of xs followed by those of ys.
+func Array.concat[T](xs: Array[T], ys: Array[T]): Array[T]
+
+// Array.map returns a new array holding f applied to each element of xs, in order.
+//
+//     Array.map([1, 2, 3], { x * 2 })   // [2, 4, 6]
+func Array.map[T, U](xs: Array[T], f: func(T): U): Array[U]
+
+// Array.flatMap applies f to each element of xs and returns the arrays it returns, concatenated in
+// order.
+//
+//     Array.flatMap([1, 2, 3], { [x, x * 10] })   // [1, 10, 2, 20, 3, 30]
+func Array.flatMap[T, U](xs: Array[T], f: func(T): Array[U]): Array[U]
+
+// Array.filter returns a new array holding the elements of xs that f accepts, in order.
+func Array.filter[T](xs: Array[T], f: func(T): bool): Array[T]
+
+// Array.reduce folds xs from the left, starting from init and calling f with the accumulator and
+// each element in turn. It returns init when xs is empty.
+func Array.reduce[T, A](xs: Array[T], init: A, f: func(A, T): A): A
+
+// Array.find returns the first element of xs that f accepts, or null when there is none.
+func Array.find[T](xs: Array[T], f: func(T): bool): T | null
+
+// Array.findIndex returns the index of the first element of xs that f accepts, or null when there
+// is none.
+func Array.findIndex[T](xs: Array[T], f: func(T): bool): int | null
+
+// Array.findLast returns the last element of xs that f accepts, or null when there is none.
+func Array.findLast[T](xs: Array[T], f: func(T): bool): T | null
+
+// Array.findLastIndex returns the index of the last element of xs that f accepts, or null when
+// there is none.
+func Array.findLastIndex[T](xs: Array[T], f: func(T): bool): int | null
+
+// Array.some reports whether f accepts at least one element of xs.
+func Array.some[T](xs: Array[T], f: func(T): bool): bool
+
+// Array.every reports whether f accepts every element of xs.
+func Array.every[T](xs: Array[T], f: func(T): bool): bool
+
+// Array.countWhere returns how many elements of xs f accepts.
+func Array.countWhere[T](xs: Array[T], f: func(T): bool): int
+
+// Array.contains reports whether some element of xs is == v.
+func Array.contains[T](xs: Array[T], v: T): bool
+
+// Array.indexOf returns the index of the first element of xs that is == v, or null when there is
+// none.
+func Array.indexOf[T](xs: Array[T], v: T): int | null
+
+// Array.lastIndexOf returns the index of the last element of xs that is == v, or null when there is
+// none.
+func Array.lastIndexOf[T](xs: Array[T], v: T): int | null
+
+// Array.min returns the least element of xs, or null when xs is empty. It returns NaN when any
+// element is NaN, and holds -0.0 below 0.0.
+func Array.min[T: Ordered](xs: Array[T]): T | null
+
+// Array.max returns the greatest element of xs, or null when xs is empty. It returns NaN when any
+// element is NaN, and holds -0.0 below 0.0.
+func Array.max[T: Ordered](xs: Array[T]): T | null
+
+// Array.minBy returns the first element of xs with the least key, or null when xs is empty. An
+// element replaces the one held only when its key is strictly less, so of equal keys the first wins
+// and a NaN key never replaces the element held.
+//
+//     Array.minBy(["bb", "a", "c"], { String.length(x) })   // "a"
+func Array.minBy[T, K: Ordered](xs: Array[T], key: func(T): K): T | null
+
+// Array.maxBy returns the first element of xs with the greatest key, or null when xs is empty. An
+// element replaces the one held only when its key is strictly greater, so of equal keys the first
+// wins and a NaN key never replaces the element held.
+func Array.maxBy[T, K: Ordered](xs: Array[T], key: func(T): K): T | null
+
+// Array.sort returns a new array holding the elements of xs in ascending order. The sort is stable,
+// NaN sorts after every number, and -0.0 and 0.0 are equal.
+func Array.sort[T: Ordered](xs: Array[T]): Array[T]
+
+// Array.sortBy returns a new array holding the elements of xs in ascending order of key. The sort
+// is stable, a NaN key sorts after every number, and -0.0 and 0.0 keys are equal.
+func Array.sortBy[T, K: Ordered](xs: Array[T], key: func(T): K): Array[T]
+
+// Array.sortWith returns a new array holding the elements of xs ordered by cmp. cmp(a, b) < 0 puts
+// a before b, and the sort is stable.
+//
+//     Array.sortWith([3, 1, 2], func(a: int, b: int) { b - a })   // [3, 2, 1]
+func Array.sortWith[T](xs: Array[T], cmp: func(T, T): int): Array[T]
+
+// Array.reverse returns a new array holding the elements of xs in reverse order.
+func Array.reverse[T](xs: Array[T]): Array[T]
+
+// Array.unique returns a new array holding the first of each == value in xs, in order.
+//
+//     Array.unique([3, 1, 3, 2, 1])   // [3, 1, 2]
+func Array.unique[T](xs: Array[T]): Array[T]
+
+// Array.uniqueBy returns a new array holding the first element of xs for each == key, in order.
+func Array.uniqueBy[T, K](xs: Array[T], key: func(T): K): Array[T]
+
+// Array.chunk splits xs into arrays of n elements each, the last holding fewer when the length is
+// not a multiple of n. It panics if n < 1. An empty xs gives [].
+//
+//     Array.chunk([1, 2, 3, 4, 5], 2)   // [[1, 2], [3, 4], [5]]
+func Array.chunk[T](xs: Array[T], n: int): Array[Array[T]]
+
+// Array.groupBy returns a map from each key to the elements of xs with that key. Keys are in
+// first-seen order and each group keeps the order of xs.
+//
+//     Array.groupBy([1, 2, 3, 4, 5], { x % 2 })   // Map{ 1: [1, 3, 5], 0: [2, 4] }
+func Array.groupBy[T, K](xs: Array[T], key: func(T): K): Map[K, Array[T]]
+
+// Array.countBy returns a map from each key to how many elements of xs have that key. Keys are in
+// first-seen order.
+//
+//     Array.countBy(["ant", "bee", "wasp"], { String.length(x) })   // Map{ 3: 2, 4: 1 }
+func Array.countBy[T, K](xs: Array[T], key: func(T): K): Map[K, int]
+
+// Array.entries returns each element of xs paired with its index, in order.
+func Array.entries[T](xs: Array[T]): Array[Indexed[T]]
+
+// Array.range returns the integers from from up to but excluding to. It returns an empty array when
+// to <= from.
+//
+//     Array.range(2, 5)   // [2, 3, 4]
+func Array.range(from: int, to: int): Array[int]
+
+// Array.filled returns a new array of n elements, each the same v. Every slot holds v itself, not a
+// copy. It panics if n < 0 or n is above 2^31 - 1.
+func Array.filled[T](n: int, v: T): Array[T]
+
+// Array.flatten returns a new array holding the elements of each array in xs, concatenated in
+// order.
+func Array.flatten[T](xs: Array[Array[T]]): Array[T]
+
+// Array.sum returns the sum of the elements of xs, or null when xs is empty. Write Array.sum(xs) ??
+// 0 for a zero default, or ?? 0.0 for floats. It adds from the left with +, so it panics when a
+// partial sum overflows.
+func Array.sum[T: Number](xs: Array[T]): T | null
+
+// Array.same reports whether xs and ys are the same array, not merely equal ones.
+//
+//     var xs = [1, 2]
+//     Array.same(xs, xs)       // true
+//     Array.same(xs, [1, 2])   // false
+func Array.same[T](xs: Array[T], ys: Array[T]): bool
+
+// Map
+//
+// Map holds the functions of the built-in map type Map[K, V], a hash map keyed by == that keeps
+// insertion order. m[k] reads V | null and m[k] = v inserts or replaces; a function that builds a
+// map from another keeps its order.
+
+// Map.size returns the number of entries in m.
+func Map.size[K, V](m: Map[K, V]): int
+
+// Map.isEmpty reports whether m has no entries.
+func Map.isEmpty[K, V](m: Map[K, V]): bool
+
+// Map.has reports whether m has an entry for k. When V includes null, it is the only way to tell a
+// missing key from a stored null.
+func Map.has[K, V](m: Map[K, V], k: K): bool
+
+// Map.get returns the value m holds for k, or null when k is missing. It is the same as m[k]; use
+// [Map.has] when V itself includes null.
+func Map.get[K, V](m: Map[K, V], k: K): V | null
+
+// Map.set stores v under k in m, replacing any value already there. It mutates m and is the same as
+// m[k] = v. A replaced entry keeps its position; a new one goes to the end.
+func Map.set[K, V](m: Map[K, V], k: K, v: V): void
+
+// Map.remove removes the entry for k from m and returns its value, or null when k is missing. It
+// mutates m.
+func Map.remove[K, V](m: Map[K, V], k: K): V | null
+
+// Map.keys returns the keys of m in insertion order.
+func Map.keys[K, V](m: Map[K, V]): Array[K]
+
+// Map.values returns the values of m in insertion order.
+func Map.values[K, V](m: Map[K, V]): Array[V]
+
+// Map.entries returns the entries of m in insertion order.
+func Map.entries[K, V](m: Map[K, V]): Array[Entry[K, V]]
+
+// Map.fromEntries returns a new map holding entries, in order. When a key repeats, the later
+// entry's value wins.
+func Map.fromEntries[K, V](entries: Array[Entry[K, V]]): Map[K, V]
+
+// Map.map returns a new map with the keys of m, each mapped to f applied to its entry. It keeps the
+// order of m.
+//
+//     Map.map(Map{ a: 1, b: 2 }, { x.value * 10 })   // Map{ "a": 10, "b": 20 }
+func Map.map[K, V, W](m: Map[K, V], f: func(Entry[K, V]): W): Map[K, W]
+
+// Map.filter returns a new map holding the entries of m that f accepts, in the order of m.
+func Map.filter[K, V](m: Map[K, V], f: func(Entry[K, V]): bool): Map[K, V]
+
+// Map.merge returns a new map holding the entries of m and n, where the entries of n win. The keys
+// of m come first, followed by the keys of n that m lacks.
+//
+//     Map.merge(Map{ a: 1, b: 2 }, Map{ b: 20, c: 30 })   // Map{ "a": 1, "b": 20, "c": 30 }
+func Map.merge[K, V](m: Map[K, V], n: Map[K, V]): Map[K, V]
+
+// Map.same reports whether m and n are the same map, not merely equal ones.
+func Map.same[K, V](m: Map[K, V], n: Map[K, V]): bool
+
+// Set
+//
+// Set holds the functions of the built-in set type Set[T], a hash set keyed by == that keeps
+// insertion order. There is no literal: the empty set is Set.of([]).
+
+// Set.of returns a new set holding the first of each == value in xs, in order. Set.of([]) is the
+// empty set, its element type coming from the expected type.
+func Set.of[T](xs: Array[T]): Set[T]
+
+// Set.size returns the number of members of s.
+func Set.size[T](s: Set[T]): int
+
+// Set.isEmpty reports whether s has no members.
+func Set.isEmpty[T](s: Set[T]): bool
+
+// Set.has reports whether x is a member of s.
+func Set.has[T](s: Set[T], x: T): bool
+
+// Set.add adds x to s and reports whether it was not already a member. It mutates s. Adding an
+// existing member changes nothing, so it keeps its position.
+func Set.add[T](s: Set[T], x: T): bool
+
+// Set.remove removes x from s and reports whether it was a member. It mutates s.
+func Set.remove[T](s: Set[T], x: T): bool
+
+// Set.values returns the members of s in insertion order.
+func Set.values[T](s: Set[T]): Array[T]
+
+// Set.union returns a new set holding the members of a, then those of b that a lacks.
+//
+//     Set.union(Set.of([1, 2]), Set.of([3, 2]))   // Set.of([1, 2, 3])
+func Set.union[T](a: Set[T], b: Set[T]): Set[T]
+
+// Set.intersect returns a new set holding the members of a that b has, in the order of a.
+func Set.intersect[T](a: Set[T], b: Set[T]): Set[T]
+
+// Set.difference returns a new set holding the members of a that b lacks, in the order of a.
+func Set.difference[T](a: Set[T], b: Set[T]): Set[T]
+
+// Set.isSubset reports whether every member of a is a member of b.
+func Set.isSubset[T](a: Set[T], b: Set[T]): bool
+
+// Set.same reports whether a and b are the same set, not merely equal ones.
+func Set.same[T](a: Set[T], b: Set[T]): bool
+
+// String
+//
+// String holds the functions of string, an immutable sequence of Unicode code points stored as
+// UTF-8. Lengths, indices, and slices count code points, and a character is a string of one code
+// point; [String.graphemes] gives what a reader sees as characters.
+
+// String.Cut is the two sides of a string around a separator, as [String.cut] returns them.
+type String.Cut = { before: string, after: string }
+
+// String.length returns the number of code points in s, not the graphemes a reader sees.
+//
+//     String.length("e\u{301}")   // 2
+func String.length(s: string): int
+
+// String.isEmpty reports whether s is "".
+func String.isEmpty(s: string): bool
+
+// String.slice returns the code points of s from index from up to but excluding index to. It panics
+// if from > to, or if either is outside 0 ..= String.length(s). A code point range can cut through
+// a grapheme; see [String.graphemes].
+func String.slice(s: string, from: int, to: int): string
+
+// String.concat returns the strings in parts joined with nothing between them.
+func String.concat(parts: Array[string]): string
+
+// String.split returns the pieces of s between each occurrence of sep. It panics if sep is empty.
+//
+//     String.split("a,b,,c", ",")   // ["a", "b", "", "c"]
+//     String.split("", ",")         // [""]
+func String.split(s: string, sep: string): Array[string]
+
+// String.join returns the strings in parts joined with sep between each two.
+func String.join(parts: Array[string], sep: string): string
+
+// String.repeat returns s repeated n times. It panics if n < 0, or if n or the result's length in
+// bytes is above 2^31 - 1.
+func String.repeat(s: string, n: int): string
+
+// String.trim returns s without the leading and trailing code points [String.isSpace] accepts.
+func String.trim(s: string): string
+
+// String.trimStart returns s without the leading code points [String.isSpace] accepts.
+func String.trimStart(s: string): string
+
+// String.trimEnd returns s without the trailing code points [String.isSpace] accepts.
+func String.trimEnd(s: string): string
+
+// String.trimPrefix returns s with prefix removed once from its start, or s unchanged when it does
+// not start with prefix.
+func String.trimPrefix(s: string, prefix: string): string
+
+// String.trimSuffix returns s with suffix removed once from its end, or s unchanged when it does
+// not end with suffix.
+func String.trimSuffix(s: string, suffix: string): string
+
+// String.padStart returns s with pad repeated on the left until it is width code points long. The
+// padding is cut to the code points s lacks, and s comes back unchanged when it is already at or
+// beyond width. pad defaults to a space. It panics if pad is empty, or if width or the result's
+// length in bytes is above 2^31 - 1.
+//
+//     String.padStart("7", 4, "ab")   // "aba7"
+func String.padStart(s: string, width: int, pad: string = " "): string
+
+// String.padEnd returns s with pad repeated on the right until it is width code points long. It
+// pads and panics as [String.padStart] does.
+//
+//     String.padEnd("7", 4, "ab")   // "7aba"
+func String.padEnd(s: string, width: int, pad: string = " "): string
+
+// String.contains reports whether t occurs in s.
+func String.contains(s: string, t: string): bool
+
+// String.startsWith reports whether s begins with t.
+func String.startsWith(s: string, t: string): bool
+
+// String.endsWith reports whether s ends with t.
+func String.endsWith(s: string, t: string): bool
+
+// String.indexOf returns the code point index of the first occurrence of t in s, or null when t
+// does not occur.
+func String.indexOf(s: string, t: string): int | null
+
+// String.lastIndexOf returns the code point index of the last occurrence of t in s, or null when t
+// does not occur.
+func String.lastIndexOf(s: string, t: string): int | null
+
+// String.count returns the number of non-overlapping occurrences of t in s. It panics if t is
+// empty.
+//
+//     String.count("aaaa", "aa")   // 2
+func String.count(s: string, t: string): int
+
+// String.replace returns s with every occurrence of old replaced by new. It panics if old is empty
+// or the result's length in bytes is above 2^31 - 1.
+func String.replace(s: string, old: string, new: string): string
+
+// String.replaceFirst returns s with the first occurrence of old replaced by new. It panics if old
+// is empty.
+func String.replaceFirst(s: string, old: string, new: string): string
+
+// String.cut splits s around the first occurrence of sep, or returns null when sep does not occur.
+// It panics if sep is empty.
+//
+//     String.cut("k=v=w", "=")   // String.Cut{ before: "k", after: "v=w" }
+func String.cut(s: string, sep: string): String.Cut | null
+
+// String.fields returns the runs of s between the code points [String.isSpace] accepts, or [] when
+// there are none.
+//
+//     String.fields("  a \t b\n")   // ["a", "b"]
+func String.fields(s: string): Array[string]
+
+// String.lines splits s at every \n, dropping a \r just before one. The piece after the last \n is
+// omitted when it is empty, so a final newline adds no empty line.
+//
+//     String.lines("a\r\nb\n")   // ["a", "b"]
+//     String.lines("\n")         // [""]
+//     String.lines("")           // []
+func String.lines(s: string): Array[string]
+
+// String.toUpper returns s in upper case by Unicode's full case mappings, so the length can change.
+// The mappings that depend on a language, such as Turkish, are not applied.
+//
+//     String.toUpper("straße")   // "STRASSE"
+func String.toUpper(s: string): string
+
+// String.toLower returns s in lower case by Unicode's full case mappings. The string is mapped
+// whole, so a final Greek sigma becomes ς, and the mappings that depend on a language, such as
+// Turkish, are not applied.
+//
+//     String.toLower("ΣΟΦΟΣ")   // "σοφος"
+func String.toLower(s: string): string
+
+// String.foldCase returns s with Unicode's full case folding applied, a key in which case does not
+// matter. It leaves out the Turkic entries, so İ folds to i and a combining dot, and ı only to
+// itself. It does not normalize; see [String.normalize].
+//
+//     String.foldCase("Straße")   // "strasse"
+func String.foldCase(s: string): string
+
+// String.equalFold reports whether a and b are equal without regard to case, as
+// String.foldCase(a) == String.foldCase(b).
+func String.equalFold(a: string, b: string): bool
+
+// String.normalize returns s in the Unicode normalization form form, one of "NFC", "NFD", "NFKC",
+// or "NFKD". It panics on any other form.
+func String.normalize(s: string, form: string): string
+
+// String.isDigit reports whether every code point of s is a decimal digit (Nd) in any script. It is
+// false on "".
+func String.isDigit(s: string): bool
+
+// String.isLetter reports whether every code point of s is a letter (L). It is false on "".
+func String.isLetter(s: string): bool
+
+// String.isNumber reports whether every code point of s is a number (N): Nd, Nl such as Ⅻ, or No
+// such as ½. It is false on "".
+func String.isNumber(s: string): bool
+
+// String.isSpace reports whether every code point of s has the White_Space property. It is false on
+// "".
+func String.isSpace(s: string): bool
+
+// String.isUpper reports whether every code point of s is an upper-case letter (Lu). It is false on
+// "".
+func String.isUpper(s: string): bool
+
+// String.isLower reports whether every code point of s is a lower-case letter (Ll). It is false on
+// "".
+func String.isLower(s: string): bool
+
+// String.isPunct reports whether every code point of s is punctuation (P). It is false on "".
+func String.isPunct(s: string): bool
+
+// String.isSymbol reports whether every code point of s is a symbol (S). It is false on "".
+func String.isSymbol(s: string): bool
+
+// String.isMark reports whether every code point of s is a mark (M), such as a combining accent. It
+// is false on "".
+func String.isMark(s: string): bool
+
+// String.isControl reports whether every code point of s is a control character (Cc). It is false
+// on "".
+func String.isControl(s: string): bool
+
+// String.isGraphic reports whether every code point of s is in L, M, N, P, S, or Zs. It is false on
+// "".
+func String.isGraphic(s: string): bool
+
+// String.isPrint reports whether every code point of s is in L, M, N, P, or S, or is the space
+// U+0020. It is false on "".
+func String.isPrint(s: string): bool
+
+// String.category returns the two-letter Unicode general category of c, such as "Lu", or "Cn" when
+// c is unassigned. It panics unless c is one code point.
+func String.category(c: string): string
+
+// String.inScript reports whether c has the Unicode Script property script, named in full as in
+// Scripts.txt, such as "Latin" or "Common". It reads Script, not Script_Extensions. It panics
+// unless c is one code point, or if script names no script.
+func String.inScript(c: string, script: string): bool
+
+// String.chars returns the code points of s, each as a one-code-point string.
+func String.chars(s: string): Array[string]
+
+// String.graphemes returns the extended grapheme clusters of s (Unicode UAX #29), the units a
+// reader sees as characters.
+//
+//     String.graphemes("🇨🇭!")   // ["🇨🇭", "!"]
+func String.graphemes(s: string): Array[string]
+
+// String.toBytes returns the UTF-8 encoding of s.
+//
+//     String.toBytes("é")   // Bytes(c3 a9)
+func String.toBytes(s: string): Bytes
+
+// String.fromBytes decodes bytes as UTF-8, or returns null when they are not valid UTF-8. A byte
+// order mark at the start is kept, as U+FEFF.
+func String.fromBytes(bytes: Bytes): string | null
+
+// String.fromBytesLossy decodes bytes as UTF-8, replacing each maximal subpart of an ill-formed
+// sequence with U+FFFD. A byte order mark at the start is kept, as U+FEFF.
+func String.fromBytesLossy(bytes: Bytes): string
+
+// String.codePoint returns the scalar value of c. It panics unless c is one code point.
+func String.codePoint(c: string): int
+
+// String.fromCodePoint returns the one-code-point string for n, or null when n is not a Unicode
+// scalar value.
+func String.fromCodePoint(n: int): string | null
+
+// String.toCodePoints returns the scalar value of each code point of s.
+func String.toCodePoints(s: string): Array[int]
+
+// String.fromCodePoints returns the string of the code points in points, or null when any is not a
+// Unicode scalar value.
+func String.fromCodePoints(points: Array[int]): string | null
+
+// String.toInt parses s as an integer in base, or returns null when it is not one. s is digits of
+// base with an optional sign and no prefix; only 0 to 9 and the letters a to z, in either case,
+// count as digits. A number that does not fit an int is null too. base defaults to 10, and it
+// panics if base is outside 2 ..= 36.
+//
+//     String.toInt("-FF", 16)   // -255
+//     String.toInt("0x10")      // null
+func String.toInt(s: string, base: int = 10): int | null
+
+// String.toUint parses s as an unsigned integer in base, or returns null when it is not one. s is
+// digits of base as for [String.toInt], with no sign. A number that does not fit a uint64 is null
+// too. base defaults to 10, and it panics if base is outside 2 ..= 36.
+//
+//     String.toUint("18446744073709551615")   // 18446744073709551615
+//     String.toUint("-1")                     // null
+func String.toUint(s: string, base: int = 10): uint64 | null
+
+// String.toFloat parses s as a decimal number, or returns null when it is not one. s is ASCII
+// digits with an optional sign, fraction after ., and exponent after e or E; the result is rounded
+// to the nearest float64 keeping the sign, so "-0" is -0.0, and a value beyond its range is null.
+// It also reads NaN, and Inf or Infinity with an optional sign, in any case, so what [String.from]
+// writes reads back. White space, _, and a prefix such as 0x are not numbers.
+//
+//     String.toFloat(".5")          // 0.5
+//     String.toFloat("1e+3")        // 1000.0
+//     String.toFloat("-Infinity")   // -Infinity
+func String.toFloat(s: string): float64 | null
+
+// String.fromInt returns x written in base, with lower-case digits and a - in front when negative.
+// base defaults to 10, and it panics if base is outside 2 ..= 36.
+//
+//     String.fromInt(255, 16)   // "ff"
+func String.fromInt[T: Integer](x: T, base: int = 10): string
+
+// String.fromFloat returns x in fixed point with digits decimals, rounded half to even. NaN and the
+// infinities render as [String.from] does. It panics if digits < 0 or is above 2^31 - 1.
+//
+//     String.fromFloat(0.125, 2)   // "0.12"
+func String.fromFloat(x: float64, digits: int): string
+
+// String.from renders any value as text, in the format print, println, and string interpolation
+// use. A string renders as itself at the top level and quoted with escapes inside a container; a
+// float renders as the shortest decimal that reads back to it, with .0 when integral.
+//
+//     String.from(["a", "b"])   // "[\"a\", \"b\"]"
+//     String.from(1.0)          // "1.0"
+func String.from[T](value: T): string
+
+// String.unicodeVersion is the version of the Unicode tables that grapheme splitting,
+// normalization, case mapping, and the class tests follow, such as "17.0.0".
+let String.unicodeVersion: string
+
+// Bytes is a mutable, growable sequence of bytes, for binary data, shared by reference as an array
+// is. It compares by contents with ==; b[i] reads one byte, b[i] = x writes one, and for x in b
+// yields each.
+type Bytes
+
+// Bytes.BigEndian is the byte order with the most significant byte first, as network formats use.
+type Bytes.BigEndian = {}
+
+// Bytes.LittleEndian is the byte order with the least significant byte first.
+type Bytes.LittleEndian = {}
+
+// Bytes.Order is the byte order of a multi-byte number in [Bytes.read], [Bytes.write] and
+// [Bytes.append].
+type Bytes.Order = Bytes.BigEndian | Bytes.LittleEndian
+
+// Bytes.new returns size zero bytes. It panics if size < 0 or is above 2^31 − 1.
+func Bytes.new(size: int = 0): Bytes
+
+// Bytes.clone returns a copy of b.
+func Bytes.clone(b: Bytes): Bytes
+
+// Bytes.same reports whether a and b are one collection.
+func Bytes.same(a: Bytes, b: Bytes): bool
+
+// Bytes.length returns the number of bytes in b.
+func Bytes.length(b: Bytes): int
+
+// Bytes.push appends x to b.
+func Bytes.push(b: Bytes, x: byte): void
+
+// Bytes.extend appends the bytes src holds at the call to b.
+func Bytes.extend(b: Bytes, src: Bytes): void
+
+// Bytes.pop removes and returns the last byte of b, or returns null when b is empty.
+func Bytes.pop(b: Bytes): byte | null
+
+// Bytes.truncate keeps the first n bytes of b. It panics if n is outside 0 ..= Bytes.length(b).
+func Bytes.truncate(b: Bytes, n: int): void
+
+// Bytes.fill sets the bytes of b from index from up to but excluding index to, the length when
+// null, to x. It panics as Bytes.slice does.
+func Bytes.fill(b: Bytes, x: byte, from: int = 0, to: int | null = null): void
+
+// Bytes.copy overwrites the bytes of dst from index at with those of src from index from up to but
+// excluding index to, the length of src when null, as if src were read first. It never grows dst,
+// and panics before writing unless 0 <= at <= Bytes.length(dst) and the range fits.
+func Bytes.copy(dst: Bytes, at: int, src: Bytes, from: int = 0, to: int | null = null): void
+
+// Bytes.slice returns a copy of the bytes of b from index from up to but excluding index to. It
+// panics if from > to, or if either is outside 0 ..= Bytes.length(b).
+func Bytes.slice(b: Bytes, from: int, to: int): Bytes
+
+// Bytes.concat returns the byte sequences in parts joined in order, in a new collection.
+func Bytes.concat(parts: Array[Bytes]): Bytes
+
+// Bytes.indexOf returns the index of the first occurrence of sub in b at or after from, or null
+// when it does not occur. It panics if from is outside 0 ..= Bytes.length(b).
+func Bytes.indexOf(b: Bytes, sub: Bytes, from: int = 0): int | null
+
+// Bytes.startsWith reports whether prefix occurs in b at index at. It panics if at is outside
+// 0 ..= Bytes.length(b).
+func Bytes.startsWith(b: Bytes, prefix: Bytes, at: int = 0): bool
+
+// Bytes.endsWith reports whether b ends with suffix.
+func Bytes.endsWith(b: Bytes, suffix: Bytes): bool
+
+// Bytes.fromArray returns the bytes holding the integers in xs, one byte each. It panics if an
+// element is outside 0 ..= 255.
+//
+//     Bytes.fromArray([0x89, 0x50, 0x4e, 0x47])   // Bytes(89 50 4e 47)
+func Bytes.fromArray[T: Integer](xs: Array[T]): Bytes
+
+// Bytes.toArray returns the bytes of b as an array.
+func Bytes.toArray(b: Bytes): Array[byte]
+
+// Bytes.read returns the number of type t stored in b at index at in the given order. It panics
+// unless the number's bytes are within 0 ..= Bytes.length(b).
+//
+//     b.read(type(uint32), 0, Bytes.BigEndian{})
+func Bytes.read[T: Number](b: Bytes, t: Reflect.Type[T], at: int, order: Bytes.Order): T
+
+// Bytes.write overwrites the bytes of b at index at with x in the given order. It never grows b,
+// and panics unless the number's bytes are within 0 ..= Bytes.length(b).
+func Bytes.write[T: Number](b: Bytes, t: Reflect.Type[T], at: int, x: T, order: Bytes.Order): void
+
+// Bytes.append appends x to b in the given order.
+func Bytes.append[T: Number](b: Bytes, t: Reflect.Type[T], x: T, order: Bytes.Order): void
+
+// Bytes.sizeOf returns the number of bytes a number of type t takes: 1, 2, 4 or 8.
+func Bytes.sizeOf[T: Number](t: Reflect.Type[T]): int
+
+// Html is the value of an HTML expression, <p>{name}</p>: an immutable list of nodes, each an
+// element, a text node, or raw markup from [Html.unsafe]. It compares by its nodes with ==, and
+// String.from renders it as markup, escaping text and attribute values.
+type Html
+
+// Html.Node is one node of an Html value, as [Html.nodes] returns it.
+type Html.Node = Html.Element | Html.Text | Html.Raw
+
+// Html.Element is an element: its name as written, its attributes in order, and its children.
+type Html.Element = { name: string, attributes: Array[Html.Attribute], children: Html }
+
+// Html.Attribute is an attribute of an element; a boolean attribute that is on has the empty value.
+type Html.Attribute = { name: string, value: string }
+
+// Html.Text is a text node, holding its text decoded.
+type Html.Text = { text: string }
+
+// Html.Raw is a node of trusted markup, made by [Html.unsafe].
+type Html.Raw = { markup: string }
+
+// Html.Attributes is what an attribute spread {...attrs} takes.
+type Html.Attributes = Map[string, string | bool | null]
+
+// Html.unsafe returns s as markup, which String.from writes unescaped. It is the one way to turn a
+// string into markup: pass only markup the program trusts, such as a sanitizer's output.
+//
+//     String.from(Html.unsafe("<b>x</b>"))   // "<b>x</b>"
+func Html.unsafe(s: string): Html
+
+// Html.nodes returns the top-level nodes of h, in order. An element's children are read with
+// Html.nodes again.
+//
+//     Html.nodes(<p>hi</p>)   // [Html.Element{ name: "p", attributes: [], children: hi }]
+func Html.nodes(h: Html): Array[Html.Node]
+
+// Regex
+//
+// Regex holds the functions of regular expressions, written as a literal /.../flags or compiled
+// from data with [Regex.compile]. The syntax is RE2, so a match takes time linear in the input;
+// indices into the searched string count code points.
+
+// Regex.Pattern is a compiled regular expression, from a literal /.../flags or [Regex.compile]. It
+// is immutable and compares by its normalized source and flags, so it serves as a map key.
+type Regex.Pattern
+
+// Regex.Match is one match of a whole pattern. text is the matched text and start and end its code
+// point indices into the searched string; groups[0] is the whole match and groups[n] the nth group,
+// null when the group took no part; named has an entry for each named group, in the pattern's
+// order, null likewise. Capturing groups are numbered by their opening parentheses from the left,
+// nested and named groups included.
+//
+//     Regex.find(/((a)(b))(c)/, "abc")?.groups   // ["abc", "ab", "a", "b", "c"]
+type Regex.Match = { text: string, start: int, end: int, groups: Array[string | null], named: Map[string, string | null] }
+
+// Regex.compile compiles source, in RE2 syntax, with flags, some of i, m, and s in any order. It
+// returns Err on bad syntax, an unknown flag, or a repeated one. flags defaults to "".
+func Regex.compile(source: string, flags: string = ""): Result[Regex.Pattern, Error]
+
+// Regex.test reports whether p matches anywhere in s.
+func Regex.test(p: Regex.Pattern, s: string): bool
+
+// Regex.find returns the leftmost match of p in s, or null when there is none. Of the matches that
+// start there, the one taken is the one a backtracking matcher finds first, as in Perl and
+// JavaScript: alternatives are tried left to right, greedy repetition prefers more and lazy
+// repetition fewer.
+//
+//     Regex.find(/\d+/, "ab12")
+//     // Regex.Match{ text: "12", start: 2, end: 4, groups: ["12"], named: Map{} }
+//     Regex.find(/a|ab/, "ab")?.text   // "a"
+func Regex.find(p: Regex.Pattern, s: string): Regex.Match | null
+
+// Regex.findAll returns every match of p in s, left to right and without overlap. An empty match
+// that abuts the match before it is skipped.
+//
+//     Regex.findAll(/\d+/, "a1b22") | Array.map({ x.text })   // ["1", "22"]
+func Regex.findAll(p: Regex.Pattern, s: string): Array[Regex.Match]
+
+// Regex.replace returns s with every match of p replaced by replacement; the matches are the ones
+// [Regex.findAll] returns. In replacement, $n and ${n} expand to group n, ${name} to a named group,
+// $$ to one $, and a group that took no part to "". A $ that starts none of these, such as one at
+// the end, one before a character that cannot start a name, or a ${ with no name or no }, stays as
+// written. A name after $ is taken as long as it can be, so write ${1}x, not $1x.
+//
+//     Regex.replace(/(\w+)@(\w+)/, "ann@home bob@work", "$2:$1")   // "home:ann work:bob"
+//     Regex.replace(/a*/, "baaab", "-")   // "-b-b-"
+func Regex.replace(p: Regex.Pattern, s: string, replacement: string): string
+
+// Regex.replaceFirst returns s with the first match of p, the first that [Regex.findAll] returns,
+// replaced by replacement, expanded as in [Regex.replace].
+func Regex.replaceFirst(p: Regex.Pattern, s: string, replacement: string): string
+
+// Regex.replaceWith returns s with every match of p, as [Regex.findAll] returns them, replaced by
+// what f returns for it. f is called with each match in order, and its result is used as written,
+// with no $ expansion.
+//
+//     Regex.replaceWith(/[a-z]+/, "ab1cd", { String.toUpper(x.text) })   // "AB1CD"
+func Regex.replaceWith(p: Regex.Pattern, s: string, f: func(Regex.Match): string): string
+
+// Regex.split returns the pieces of s between the matches of p. A pattern that never matches gives
+// [s], an empty s gives [""], and an empty match at the start or end of s adds no empty piece.
+//
+//     Regex.split(/a*/, "baaab")   // ["b", "b"]
+func Regex.split(p: Regex.Pattern, s: string): Array[string]
+
+// Regex.escape returns s with a \ put before each of \.+*?()|[]{}^$, so the result matches s
+// literally as a pattern or part of one outside a character class; inside [...], - keeps its
+// meaning.
+//
+//     Regex.escape("a.b*c")   // "a\\.b\\*c"
+func Regex.escape(s: string): string
+
+// Regex.source returns the normalized source of p, in which \/ is written /.
+//
+//     Regex.source(/a\/b/)   // "a/b"
+func Regex.source(p: Regex.Pattern): string
+
+// Regex.flags returns the flags of p, "" or some of i, m, and s in that order.
+func Regex.flags(p: Regex.Pattern): string
+
+// Iter
+//
+// Iter holds the functions of lazy sequences, Seq[T]. Each returns a new sequence without running
+// its source; [Iter.toArray] and a for loop run it.
+
+// Iter.range returns the sequence of integers from from, inclusive, up to to, exclusive. It is
+// empty when to <= from.
+func Iter.range(from: int, to: int): Seq[int]
+
+// Iter.fromArray returns a sequence of the elements of xs, in order.
+func Iter.fromArray[T](xs: Array[T]): Seq[T]
+
+// Iter.map returns a sequence of f applied to each element of s. Like every Iter function but
+// [Iter.toArray], it runs nothing until the result is run.
+func Iter.map[T, U](s: Seq[T], f: func(T): U): Seq[U]
+
+// Iter.filter returns a sequence of the elements of s that f accepts.
+//
+//     Iter.range(0, 30) | Iter.filter({ x % 7 == 0 }) | Iter.toArray()   // [0, 7, 14, 21, 28]
+func Iter.filter[T](s: Seq[T], f: func(T): bool): Seq[T]
+
+// Iter.take returns a sequence of at most the first n elements of s. It panics if n < 0.
+func Iter.take[T](s: Seq[T], n: int): Seq[T]
+
+// Iter.toArray runs s and returns its elements as an array.
+func Iter.toArray[T](s: Seq[T]): Array[T]
+
+// Math
+//
+// Math holds numeric functions and constants. The functions over float64 follow IEEE 754 and never
+// panic: Math.log(0.0) is -Infinity, and Math.sqrt(-1.0) is NaN.
+
+// Math.abs returns the absolute value of x. It panics on the most negative value of an integer
+// type, whose absolute value does not fit.
+func Math.abs[T: Number](x: T): T
+
+// Math.min returns the smaller of a and b.
+func Math.min[T: Ordered](a: T, b: T): T
+
+// Math.max returns the larger of a and b.
+func Math.max[T: Ordered](a: T, b: T): T
+
+// Math.pow returns x raised to the power y.
+func Math.pow(x: float64, y: float64): float64
+
+// Math.sqrt returns the square root of x. It is NaN for a negative x.
+func Math.sqrt(x: float64): float64
+
+// Math.floor returns the greatest whole number not above x.
+func Math.floor(x: float64): float64
+
+// Math.ceil returns the least whole number not below x.
+func Math.ceil(x: float64): float64
+
+// Math.round returns x rounded to the nearest whole number, with halves rounded away from zero.
+//
+//     Math.round(2.5)    // 3.0
+//     Math.round(-2.5)   // -3.0
+func Math.round(x: float64): float64
+
+// Math.trunc returns x with its fraction dropped, rounding toward zero. int(Math.trunc(x)) is the
+// explicit truncating conversion to int.
+//
+//     Math.trunc(-2.7)   // -2.0
+func Math.trunc(x: float64): float64
+
+// Math.toInt returns x as an int, or null if x has a fraction, is out of range, or is NaN or an
+// infinity. It is int(x) without the panic.
+//
+//     Math.toInt(2.0)   // 2
+//     Math.toInt(2.5)   // null
+func Math.toInt(x: float64): int | null
+
+// Math.log returns the natural logarithm of x. It is -Infinity for 0.0 and NaN for a negative x.
+func Math.log(x: float64): float64
+
+// Math.log2 returns the base-2 logarithm of x.
+func Math.log2(x: float64): float64
+
+// Math.log10 returns the base-10 logarithm of x.
+func Math.log10(x: float64): float64
+
+// Math.exp returns e raised to the power x.
+func Math.exp(x: float64): float64
+
+// Math.sin returns the sine of x, in radians.
+func Math.sin(x: float64): float64
+
+// Math.cos returns the cosine of x, in radians.
+func Math.cos(x: float64): float64
+
+// Math.tan returns the tangent of x, in radians.
+func Math.tan(x: float64): float64
+
+// Math.asin returns the arcsine of x, in radians.
+func Math.asin(x: float64): float64
+
+// Math.acos returns the arccosine of x, in radians.
+func Math.acos(x: float64): float64
+
+// Math.atan returns the arctangent of x, in radians.
+func Math.atan(x: float64): float64
+
+// Math.atan2 returns the angle of the point (x, y), in radians from -PI to PI inclusive. Note the
+// argument order: y comes first.
+func Math.atan2(y: float64, x: float64): float64
+
+// Math.hypot returns the square root of x² + y², without overflow in the intermediate steps.
+func Math.hypot(x: float64, y: float64): float64
+
+// Math.cbrt returns the cube root of x.
+func Math.cbrt(x: float64): float64
+
+// Math.isNaN reports whether x is NaN.
+func Math.isNaN(x: float64): bool
+
+// Math.isFinite reports whether x is neither NaN nor an infinity.
+func Math.isFinite(x: float64): bool
+
+// Math.clamp returns x held within lo ..= hi. It panics if lo > hi or a bound is NaN; a NaN x gives
+// NaN.
+//
+//     Math.clamp(15, 0, 10)   // 10
+func Math.clamp[T: Ordered](x: T, lo: T, hi: T): T
+
+// Math.random returns a uniformly random number in [0, 1). The sequence cannot be seeded; a
+// [Random] generator is the seeded form.
+func Math.random(): float64
+
+// Math.randomInt returns a uniformly random int from from, inclusive, to to, exclusive. It draws
+// from the same unseeded sequence as [Math.random]. It panics if to <= from.
+func Math.randomInt(from: int, to: int): int
+
+// Math.PI is π, the ratio of a circle's circumference to its diameter.
+let Math.PI: float64
+
+// Math.E is e, the base of the natural logarithm.
+let Math.E: float64
+
+// Math.NaN is the IEEE 754 not-a-number value. Test for it with [Math.isNaN].
+let Math.NaN: float64
+
+// Math.Infinity is positive infinity; -Math.Infinity is negative infinity.
+let Math.Infinity: float64
+
+// Math.maxFloat64 is the largest finite float64.
+let Math.maxFloat64: float64
+
+// Math.minInt is the smallest int, -2^63. It cannot be written as a literal.
+let Math.minInt: int
+
+// Math.maxInt is the largest int, 2^63 - 1.
+let Math.maxInt: int
+
+// Math.maxUint64 is the largest uint64, 2^64 - 1.
+let Math.maxUint64: uint64
+
+// Bits
+//
+// Bits holds the bitwise operations and wrapping arithmetic over the integer types, which have no
+// operators for them. A signed value is taken as its two's complement bits.
+
+// Bits.and returns the bitwise AND of a and b.
+func Bits.and[T: Integer](a: T, b: T): T
+
+// Bits.or returns the bitwise OR of a and b.
+func Bits.or[T: Integer](a: T, b: T): T
+
+// Bits.xor returns the bitwise exclusive OR of a and b.
+func Bits.xor[T: Integer](a: T, b: T): T
+
+// Bits.not returns a with every bit inverted.
+//
+//     Bits.not(uint8(0))   // 255
+//     Bits.not(0)          // -1
+func Bits.not[T: Integer](a: T): T
+
+// Bits.shiftLeft returns a shifted left by n bits, filling with zeros. The bits shifted past the
+// width of T are dropped, into the sign bit too, and never overflow. It panics if n < 0 or n is at
+// least the bit width of T.
+//
+//     Bits.shiftLeft(uint8(200), 1)   // 144
+//     Bits.shiftLeft(int8(64), 1)     // -128
+func Bits.shiftLeft[T: Integer](a: T, n: int): T
+
+// Bits.shiftRight returns a shifted right by n bits. The shift is arithmetic for a signed type and
+// logical for an unsigned one. It panics if n < 0 or n is at least the bit width of T.
+//
+//     Bits.shiftRight(int8(-8), 1)     // -4
+//     Bits.shiftRight(uint8(248), 1)   // 124
+func Bits.shiftRight[T: Integer](a: T, n: int): T
+
+// Bits.rotateLeft returns a rotated left by n bits. The count is taken modulo the bit width of T,
+// so n may exceed it. It panics if n < 0.
+//
+//     Bits.rotateLeft(uint8(129), 1)   // 3
+//     Bits.rotateLeft(uint8(1), 9)     // 2
+func Bits.rotateLeft[T: Integer](a: T, n: int): T
+
+// Bits.rotateRight returns a rotated right by n bits. The count is taken modulo the bit width of T,
+// so n may exceed it. It panics if n < 0.
+//
+//     Bits.rotateRight(uint8(3), 1)   // 129
+//     Bits.rotateRight(uint8(2), 9)   // 1
+func Bits.rotateRight[T: Integer](a: T, n: int): T
+
+// Bits.popCount returns the number of one bits in a.
+func Bits.popCount[T: Integer](a: T): int
+
+// Bits.leadingZeros returns the number of zero bits above the highest one bit of a, counted at the
+// bit width of T over its two's complement bits. It is the full width for 0.
+//
+//     Bits.leadingZeros(uint8(1))   // 7
+//     Bits.leadingZeros(int8(-1))   // 0
+func Bits.leadingZeros[T: Integer](a: T): int
+
+// Bits.trailingZeros returns the number of zero bits below the lowest one bit of a, over its two's
+// complement bits. It is the bit width of T for 0.
+func Bits.trailingZeros[T: Integer](a: T): int
+
+// Bits.wrapAdd returns a + b, wrapping around in two's complement instead of panicking on overflow.
+//
+//     Bits.wrapAdd(uint8(255), uint8(1))   // 0
+func Bits.wrapAdd[T: Integer](a: T, b: T): T
+
+// Bits.wrapSub returns a - b, wrapping around in two's complement instead of panicking on overflow.
+//
+//     Bits.wrapSub(uint8(0), uint8(1))   // 255
+func Bits.wrapSub[T: Integer](a: T, b: T): T
+
+// Bits.wrapMul returns a * b, wrapping around in two's complement instead of panicking on overflow.
+//
+//     Bits.wrapMul(int8(64), int8(2))   // -128
+func Bits.wrapMul[T: Integer](a: T, b: T): T
+
+// Random
+
+// Random is a seeded generator of pseudo-random numbers. The same seed gives the same values in the
+// same order on every implementation of Ant, so a simulation, a test, or a game can be run again
+// exactly. Every function but [Random.new] draws from the generator and changes it, so goroutines
+// that share one without a lock race; [Random.fork] gives each its own. Generators compare by
+// identity. None is fit for keys or tokens, which take [Crypto.randomBytes].
+type Random
+
+// Random.new returns a generator seeded with seed. Without a seed, or with null, it is seeded from
+// the host's secure source, as [Crypto.randomBytes] is, and its values differ from run to run.
+//
+//     var r = Random.new(42)
+//     Random.int(r, 0, 100)   // 22
+func Random.new(seed: int | null = null): Random
+
+// Random.int returns a uniformly random int from from, inclusive, to to, exclusive. It panics if
+// to <= from.
+func Random.int(r: Random, from: int, to: int): int
+
+// Random.float returns a uniformly random number in [0, 1).
+func Random.float(r: Random): float64
+
+// Random.bool returns true or false, each half the time.
+func Random.bool(r: Random): bool
+
+// Random.pick returns a uniformly random element of xs, or null if xs is empty, in which case it
+// draws nothing.
+func Random.pick[T](r: Random, xs: Array[T]): T | null
+
+// Random.shuffle reorders xs in place into a uniformly random permutation.
+func Random.shuffle[T](r: Random, xs: Array[T]): void
+
+// Random.fork returns a new generator seeded from four draws of r. Its values are unrelated to r's
+// and to every other fork's, a fork of a fork included, so each goroutine can take its own.
+func Random.fork(r: Random): Random
+
+// Result
+
+// Result.ok returns an Ok carrying value; Result.ok(v) is the same value as Ok{ value: v }.
+func Result.ok[T, E](value: T): Result[T, E]
+
+// Result.err returns an Err carrying error; Result.err(e) is the same value as Err{ error: e }.
+func Result.err[T, E](error: E): Result[T, E]
+
+// Result.fail returns an Err carrying an Error with the message; Result.fail(m) is the same value
+// as Result.err(Error{ message: m }). Its error type is Error itself, so where a wider one is
+// expected, such as ParseError | Error, write Result.err.
+//
+//     var user = users[id] ?? return Result.fail("no such user")
+func Result.fail[T](message: string): Result[T, Error]
+
+// Result.isOk reports whether r is an Ok.
+func Result.isOk[T, E](r: Result[T, E]): bool
+
+// Result.map returns r with f applied to its value if r is an Ok, and r's error unchanged if it is
+// an Err, without calling f.
+func Result.map[T, U, E](r: Result[T, E], f: func(T): U): Result[U, E]
+
+// Result.mapErr returns r with f applied to its error if r is an Err, and r's value unchanged if it
+// is an Ok, without calling f. With an identity function, as in Result.mapErr(r, { x }), it widens the error type.
+func Result.mapErr[T, E, F](r: Result[T, E], f: func(E): F): Result[T, F]
+
+// Result.unwrap returns the value of r. It panics if r is an Err, with a message that shows r's
+// error.
+func Result.unwrap[T, E](r: Result[T, E]): T
+
+// Result.unwrapOr returns the value of r, or fallback if r is an Err.
+func Result.unwrapOr[T, E](r: Result[T, E], fallback: T): T
+
+// Result.all returns Ok of every value in rs, in order, or the first Err in rs.
+//
+//     var rs: Array[Result[int, string]] = [Result.ok(1), Result.ok(2)]
+//     Result.all(rs)                                     // Ok{ value: [1, 2] }
+//     Result.all(Array.concat(rs, [Result.err("no")]))   // Err{ error: "no" }
+func Result.all[T, E](rs: Array[Result[T, E]]): Result[Array[T], E]
+
+// Result.wrapErr returns r itself if it is an Ok, and an Err holding Error.wrap(r.error, context)
+// if it is an Err.
+//
+//     try (Json.parse(text) | Result.wrapErr("parse ${path}"))
+func Result.wrapErr[T](r: Result[T, Error], context: string): Result[T, Error]
+
+// Error
+
+// Error.wrap returns a new Error whose message is context, ": ", and the message of e, and whose
+// kind is e's, leaving e untouched. An empty context is joined like any other.
+//
+//     var e = Error{ message: "no such file" }
+//     Error.wrap(e, "load config")   // Error{ message: "load config: no such file", kind: null }
+func Error.wrap(e: Error, context: string): Error
+
+// Panic
+
+// Panic.catch calls f and returns Ok of its value, or an Err of the panic that left f once the
+// deferred blocks inside f have run. A caught panic is not reported. Os.exit and the end of the
+// run pass through. It belongs at the edge of a unit of work, not in place of a Result.
+//
+//     var done = Panic.catch({ handle(job) })
+//     if done is Err { println("job ${job.id}: ${done.error.message}") }
+func Panic.catch[T](f: func(): T): Result[T, Panic]
+
+// Panic.raise panics with p's message and trace as they are, so a caught panic goes on as though
+// it had not been caught.
+//
+//     if done is Err { Panic.raise(done.error) }
+func Panic.raise(p: Panic): never
+
+// Record
+//
+// Record holds the functions of record values.
+
+// Record.same reports whether a and b are the same record, not merely equal ones. The bound {}
+// admits any record type.
+//
+//     var e = Error{ message: "x" }
+//     Record.same(e, e)               // true
+//     Record.same(e, Error{ ...e })   // false
+func Record.same[T: {}](a: T, b: T): bool
+
+// Test
+//
+// Test holds what a test body needs beyond assert, Panic.catch, and defer (ant test). Each
+// function acts on the current test: the one whose body the calling goroutine runs, or that
+// owns the goroutine. Called outside any test, each panics.
+
+// Test.skip ends the current test as skipped, after its deferred blocks run. It is not a panic,
+// so Panic.catch does not stop it. A test that failed before stays failed.
+//
+//     var home = Os.env("HOME") ?? Test.skip("HOME is not set")
+func Test.skip(reason: string): never
+
+// Test.parallel runs the current test alongside the other parallel tests of its parent, once the
+// tests of that parent that did not call it have ended, and after the parent's body and deferred
+// blocks. It is called once, from the test's body, and panics from a deferred block.
+func Test.parallel(): void
+
+// Test.tempDir returns a new directory, removed with its contents when the current test ends.
+// Panics if the directory cannot be made.
+func Test.tempDir(): string
+
+// Test.context returns the current test's context, done when its body ends, before its deferred
+// blocks. Give it to blocking calls that must stop when the test does.
+//
+//     var addr = serve("127.0.0.1:0", Test.context())
+func Test.context(): Context
+
+// Test.name returns the current test's full name, its names from the top-level test down joined
+// with /, as "parse/0x10".
+func Test.name(): string
+
+// Synchronization
+
+// Mutex is a mutual-exclusion lock: while it is locked, no other lock of it succeeds. Any goroutine
+// may unlock it. Mutexes compare by identity.
+type Mutex
+
+// Mutex.new returns a new, unlocked mutex.
+func Mutex.new(): Mutex
+
+// Mutex.lock locks m, blocking while m is locked, by any goroutine, the caller included: a mutex is
+// not reentrant. It takes no context.
+func Mutex.lock(m: Mutex): void
+
+// Mutex.unlock unlocks m. It panics if m is not locked.
+func Mutex.unlock(m: Mutex): void
+
+// Mutex.withLock locks m, runs f, unlocks m, and returns f's result. It unlocks m even if f panics,
+// and panics if f returns with m unlocked.
+func Mutex.withLock[T](m: Mutex, f: func(): T): T
+
+// RwMutex is a reader-writer lock: many goroutines may hold it for reading, or one for writing. Any
+// goroutine may release it. RwMutexes compare by identity.
+type RwMutex
+
+// RwMutex.new returns a new, unlocked reader-writer lock.
+func RwMutex.new(): RwMutex
+
+// RwMutex.readLock takes one read hold on m, blocking while a writer holds m or waits in
+// [RwMutex.writeLock]. A goroutine that holds m for reading must not read-lock it again: a writer
+// waiting between the two calls blocks both.
+func RwMutex.readLock(m: RwMutex): void
+
+// RwMutex.readUnlock releases one read lock on m. It panics if m is not read-locked.
+func RwMutex.readUnlock(m: RwMutex): void
+
+// RwMutex.writeLock locks m for writing, blocking while any reader or writer holds it.
+func RwMutex.writeLock(m: RwMutex): void
+
+// RwMutex.writeUnlock releases the write lock on m. It panics if m is not write-locked.
+func RwMutex.writeUnlock(m: RwMutex): void
+
+// RwMutex.withRead read-locks m, runs f, releases the lock, and returns f's result. It releases the
+// lock even if f panics, and panics if f returns with m not read-locked.
+func RwMutex.withRead[T](m: RwMutex, f: func(): T): T
+
+// RwMutex.withWrite write-locks m, runs f, releases the lock, and returns f's result. It releases
+// the lock even if f panics, and panics if f returns with m not write-locked.
+func RwMutex.withWrite[T](m: RwMutex, f: func(): T): T
+
+// WaitGroup is a counter that lets a goroutine wait until a group of others has finished.
+// WaitGroups compare by identity.
+type WaitGroup
+
+// WaitGroup.new returns a new wait group with its counter at zero.
+func WaitGroup.new(): WaitGroup
+
+// WaitGroup.add adds n, which may be negative, to the counter of wg. It panics if the counter would
+// go negative or past [Math.maxInt].
+func WaitGroup.add(wg: WaitGroup, n: int): void
+
+// WaitGroup.done decrements the counter of wg by one. It panics if the counter is already zero.
+func WaitGroup.done(wg: WaitGroup): void
+
+// WaitGroup.wait blocks until the counter of wg is zero, or until ctx is done. When ctx ends the
+// wait it returns early; [Context.isDone] tells the two apart.
+func WaitGroup.wait(wg: WaitGroup, ctx: Context | null = null): void
+
+// Once runs a function exactly once, however many goroutines ask. Onces compare by identity.
+type Once
+
+// Once.new returns a new Once that has not run yet.
+func Once.new(): Once
+
+// Once.do runs f on the first call for once and discards its value; later calls wait for that run
+// to finish and do nothing. If f panics, once is complete and every call, waiting or later, panics
+// with the same message.
+func Once.do[T](once: Once, f: func(): T): void
+
+// Once.value returns a function that runs f on its first call and returns the cached value on every
+// call. If f panics, every call, waiting or later, panics with the same message. If that run was
+// left without a value and without a panic, by [Test.skip] or by a return from a for body unwinding
+// through f, every later call panics.
+func Once.value[T](f: func(): T): func(): T
+
+// Cond is a condition variable: goroutines wait on it, under its mutex, until another signals.
+// Conds compare by identity.
+type Cond
+
+// Cond.new returns a new condition variable over m.
+func Cond.new(m: Mutex): Cond
+
+// Cond.wait releases the mutex of c, waits for a signal or broadcast, and reacquires the mutex
+// before returning. Another goroutine may take the mutex and change the state first, so a waiter
+// tests its condition in a loop. It panics if the mutex is not locked. It takes no context.
+func Cond.wait(c: Cond): void
+
+// Cond.signal wakes one goroutine waiting on c, if any; which one is not specified. The mutex may
+// be locked or not.
+func Cond.signal(c: Cond): void
+
+// Cond.broadcast wakes every goroutine waiting on c. The mutex may be locked or not.
+func Cond.broadcast(c: Cond): void
+
+// Atomic is a cell holding one value of T, read and written atomically. All operations on all
+// Atomic cells form one total order. Atomics compare by identity.
+type Atomic[T]
+
+// Atomic.new returns a new atomic cell holding v.
+func Atomic.new[T](v: T): Atomic[T]
+
+// Atomic.load returns the value in a.
+func Atomic.load[T](a: Atomic[T]): T
+
+// Atomic.store sets the value in a to v.
+func Atomic.store[T](a: Atomic[T], v: T): void
+
+// Atomic.add adds d to the value in a and returns the new value. It panics on overflow, leaving the
+// value in a as it was.
+func Atomic.add[T: Number](a: Atomic[T], d: T): T
+
+// Atomic.compareAndSwap sets the value in a to v if it equals expected, and reports whether it did.
+// It compares with ==.
+func Atomic.compareAndSwap[T](a: Atomic[T], expected: T, v: T): bool
+
+// Context bounds a wait with a deadline or ends it with a cancellation. A context becomes done
+// once: when it is cancelled, when its deadline passes, or when its parent is done. Every blocking
+// library call takes one as its last parameter. Contexts compare by identity.
+type Context
+
+// Context.new returns a new context that is a child of parent, or of the run when parent is null.
+// With a timeout it is done once the timeout passes; a child of a done parent is done at once with
+// the parent's reason. It panics if timeout has years, months, or weeks, or is not positive.
+func Context.new(timeout: Time.Duration | null = null, parent: Context | null = null): Context
+
+// Context.cancel makes ctx done now, with the reason "cancelled". It does nothing if ctx is already
+// done.
+func Context.cancel(ctx: Context): void
+
+// Context.isDone reports whether ctx is done.
+func Context.isDone(ctx: Context): bool
+
+// Context.reason returns why ctx is done, or null while it is not. The reason is "cancelled",
+// "timeout", "interrupt", or the parent's reason.
+func Context.reason(ctx: Context): string | null
+
+// Context.deadline returns the earliest deadline of ctx and its parents, the run's included, or
+// null if none has one.
+func Context.deadline(ctx: Context): Time.Instant | null
+
+// Context.wait blocks until ctx is done.
+func Context.wait(ctx: Context): void
+
+// Channel carries values of T from goroutine to goroutine, blocking the side that is ahead.
+// Channels compare by identity.
+type Channel[T]
+
+// Channel.new returns a new open channel that buffers up to capacity values. A capacity of 0, the
+// default, makes a rendezvous channel, whose send waits for a receiver. It panics if capacity < 0
+// or is above 2^31 - 1.
+//
+//     var jobs: Channel[Job] = Channel.new()
+func Channel.new[T](capacity: int = 0): Channel[T]
+
+// Channel.send sends v on c, blocking until a receiver takes it or the buffer has room. It returns
+// true once v is taken or buffered, and false if ctx is done first; a ctx done already buffers
+// nothing. It panics if c is closed, even when ctx is done, or if c closes while the send waits.
+func Channel.send[T](c: Channel[T], v: T, ctx: Context | null = null): bool
+
+// Channel.receive takes the next value from c, blocking until one is available. It returns null
+// when c is closed and drained, or when ctx is done first; [Context.isDone] tells the two apart. A
+// ctx done already takes nothing, even from a channel that holds values. When T includes null, a
+// null value looks like the end, so wrap such values, or use [Channel.values].
+func Channel.receive[T](c: Channel[T], ctx: Context | null = null): T | null
+
+// Channel.close closes c: receivers drain what is buffered and then get null. It panics if c is
+// already closed.
+func Channel.close[T](c: Channel[T]): void
+
+// Channel.isClosed reports whether c has been closed.
+func Channel.isClosed[T](c: Channel[T]): bool
+
+// Channel.length returns the number of values buffered in c now.
+func Channel.length[T](c: Channel[T]): int
+
+// Channel.values returns a sequence of every value received from c until it is closed and drained,
+// or until ctx is done. It receives one value per yield, so values left after a break stay in c,
+// and it tells a null value from a close. A ctx done already takes nothing.
+func Channel.values[T](c: Channel[T], ctx: Context | null = null): Seq[T]
+
+// Parallel
+//
+// Parallel runs work on goroutines and waits for all of it. Each call makes a scope context, a
+// child of ctx, and passes it to every callback; the call cancels it on every exit, success
+// included, and never cancels ctx. A call neither returns nor panics until every callback it
+// started has ended, deferred blocks included, and every action of a callback happens before the
+// call returns, so a value a callback wrote can be read after the call with no lock. If a panic
+// leaves a callback, the call cancels the scope, waits for the others, and raises that panic in the
+// caller with its original message and trace; a later panic in the same call is reported and
+// dropped. A go inside a callback is not owned by the call.
+
+// Parallel.map returns f applied to every element of xs and the scope context, in input order,
+// running at most limit callbacks at once. It admits elements in index order until the scope
+// ends, and returns null when some element was never admitted; otherwise it returns every result,
+// even when ctx ended after the last admission. It panics if limit < 1, even when xs is empty.
+//
+//     Parallel.map([1, 2, 3], func(n: int, work: Context) { n * n }, limit: 2)   // [1, 4, 9]
+func Parallel.map[T, U](xs: Array[T], f: func(T, Context): U, limit: int, ctx: Context | null = null): Array[U] | null
+
+// Parallel.each calls f on every element of xs, or on every value received from xs until it is
+// closed, with the scope context, running at most limit callbacks at once, and discards f's
+// value. Over a channel it receives only when a slot is free and under the scope context, so a
+// value it receives always runs; it neither closes nor drains the channel, and a null value is
+// passed to f like any other. It reports nothing: a done ctx after the call does not say which
+// elements ran. It panics if limit < 1, even when xs is empty.
+//
+//     Parallel.each(jobs, func(job: Job, work: Context) { process(job, work) }, limit: 8, ctx: ctx)
+func Parallel.each[T, R](xs: Array[T] | Channel[T], f: func(T, Context): R, limit: int, ctx: Context | null = null): void
+
+// Parallel.run calls every function of fs at once with the scope context, or none when ctx is done
+// already. Its functions return void, unlike other callbacks whose value the library ignores, so
+// that they need not share a result type; each hands back its result by writing a field.
+//
+//     Parallel.run([
+//       { loaded.user = loadUser(id, x) },
+//       { loaded.orders = loadOrders(id, x) },
+//     ], ctx: ctx)
+func Parallel.run(fs: Array[func(Context): void], ctx: Context | null = null): void
+
+// Parallel.race calls every function of fs at once with the scope context and returns the first
+// value one returns, an Err included, cancelling the scope for the rest. It returns null when the
+// scope ends before any function returns, so a T that includes null is wrapped in a record. It
+// panics if fs is empty.
+//
+//     var ended = Parallel.race([{ readLoop(conn, x) }, { writeLoop(conn, outbox, x) }], ctx: ctx)
+func Parallel.race[T](fs: Array[func(Context): T], ctx: Context | null = null): T | null
+
+// Parallel.any calls every function of fs at once with the scope context and returns the first Ok
+// one returns, cancelling the scope for the rest. An Err cancels nothing; when every function
+// returns Err, it returns Err of the errors in input order, and Err([]) when fs is empty. It
+// returns null when the scope ends before an Ok or the last Err.
+//
+//     var reply = Parallel.any([{ Http.get(primary, ctx: x) }, { Http.get(mirror, ctx: x) }], ctx: ctx)
+func Parallel.any[T, E](fs: Array[func(Context): Result[T, E]], ctx: Context | null = null): Result[T, Array[E]] | null
+
+// Reflect
+//
+// Reflect holds reflection: types as values, written type(T), taken apart one level at a time
+// with Reflect.shape, and values boxed with a type they belong to, Reflect.Value, read along that
+// type and built from checked parts. With these functions, typed decoding and encoding for a data
+// format are ordinary library code, and the format keeps every policy. [Json.decode] and
+// [Json.encode] are the library's own, for JSON.
+
+// Reflect.Type is the type T as a value, written type(T). It is opaque: [Reflect.erase] gives the
+// value with its static type forgotten, and [Reflect.valueOf] boxes a T under it. Two type values
+// are == when they denote the same type, aliases expanded, and a type value renders as the type.
+type Reflect.Type[T]
+
+// Reflect.ErasedType is a type value whose static type is not known: what [Reflect.erase] returns,
+// and what [Reflect.shape] takes apart. Code that walks a type recurses on erased types, since the
+// element type of an Array[E] is not known statically one level down.
+type Reflect.ErasedType
+
+// Reflect.Decl is a named type's declaration without its type arguments: Box[int] and Box[string]
+// share one. Two are == when they are the same declaration, and one renders as the declared name.
+// It is the key for anything that applies to every instantiation of a generic type.
+type Reflect.Decl
+
+// Reflect.Value is a value together with a type it belongs to. [Reflect.valueOf] boxes,
+// [Reflect.to] unboxes, the readers take one apart along its type, and the builders make new ones
+// from checked parts. In a checked program the value always belongs to the type, which is never a
+// union or an alias. Two are == when their types and values are, and one renders as
+// Reflect.Value(42: int).
+type Reflect.Value
+
+// Reflect.Shape is one level of a type's structure, as [Reflect.shape] gives it: aliases expanded,
+// unions flattened, and every child a [Reflect.ErasedType].
+type Reflect.Shape = Reflect.Null | Reflect.Void | Reflect.Never | Reflect.Bool | Reflect.Int | Reflect.Float | Reflect.String | Reflect.Array | Reflect.Map | Reflect.Set | Reflect.Record | Reflect.Tagged | Reflect.Union | Reflect.Func | Reflect.Opaque
+
+// Reflect.Null is the shape of null.
+type Reflect.Null = {}
+
+// Reflect.Void is the shape of void.
+type Reflect.Void = {}
+
+// Reflect.Never is the shape of never.
+type Reflect.Never = {}
+
+// Reflect.Bool is the shape of bool.
+type Reflect.Bool = {}
+
+// Reflect.Int is the shape of an integer type: its width in bits and whether it is signed. int is
+// { bits: 64, signed: true } and byte is { bits: 8, signed: false }.
+type Reflect.Int = { bits: int, signed: bool }
+
+// Reflect.Float is the shape of float32 or float64: its width in bits.
+type Reflect.Float = { bits: int }
+
+// Reflect.String is the shape of string.
+type Reflect.String = {}
+
+// Reflect.Array is the shape of Array[element].
+type Reflect.Array = { element: Reflect.ErasedType }
+
+// Reflect.Map is the shape of Map[key, value].
+type Reflect.Map = { key: Reflect.ErasedType, value: Reflect.ErasedType }
+
+// Reflect.Set is the shape of Set[member].
+type Reflect.Set = { member: Reflect.ErasedType }
+
+// Reflect.Record is the shape of a record type: its declaration, which renders as the declared name
+// and is null for an anonymous record type, its type arguments, and its fields in declaration order
+// with their types substituted, so that in Box[int] the field value has type int.
+type Reflect.Record = { decl: Reflect.Decl | null, args: Array[Reflect.ErasedType], fields: Array[Reflect.Field] }
+
+// Reflect.Field is one field of a record shape: its name, its type, and whether the declaration
+// gives it a default, so that a literal or [Reflect.makeRecord] may leave it out.
+type Reflect.Field = { name: string, type: Reflect.ErasedType, hasDefault: bool }
+
+// Reflect.Tagged is the shape of a named primitive type, whose values are tagged primitives: its
+// declaration, type arguments, and base type. Id[User] and Id[Account] share a declaration and
+// differ in args.
+type Reflect.Tagged = { decl: Reflect.Decl, args: Array[Reflect.ErasedType], base: Reflect.ErasedType }
+
+// Reflect.Union is the shape of a union: its members, flattened and deduplicated, in the order
+// written. T | null has a Reflect.Null member, and Result[int, Error] the records Ok[int] and
+// Err[Error].
+type Reflect.Union = { members: Array[Reflect.ErasedType] }
+
+// Reflect.Func is the shape of a function type: its parameter types and its result type.
+type Reflect.Func = { params: Array[Reflect.ErasedType], result: Reflect.ErasedType }
+
+// Reflect.Opaque is the shape of a type whose values reflection does not take apart: Bytes, Html,
+// Regex.Pattern, the time types, the sync, random, and resource types, and the Reflect types
+// themselves. decl is its declaration and args are its type arguments; String.from of the type
+// value renders the type. Code that handles a type specially tests for it by comparing type
+// values, t == Reflect.erase(type(Bytes)), not by name.
+type Reflect.Opaque = { decl: Reflect.Decl, args: Array[Reflect.ErasedType] }
+
+// Reflect.Scalar is what [Reflect.scalar] returns: a leaf value in its own kind.
+type Reflect.Scalar = null | void | bool | int8 | int16 | int32 | int64 | uint8 | uint16 | uint32 | uint64 | float32 | float64 | string
+
+// Reflect.erase returns t with its static type forgotten, for code that walks types. The
+// conversion is always written: a Reflect.Type[T] is not assignable to a Reflect.ErasedType.
+//
+//     Reflect.erase(type(Array[int]))
+//     // Array[int]
+func Reflect.erase[T](t: Reflect.Type[T]): Reflect.ErasedType
+
+// Reflect.arrayOf returns type(Array[T]) for a T held as a type value, which a generic function
+// cannot write itself, since type(...) may not mention a type parameter.
+//
+//     Reflect.arrayOf(type(int)) == type(Array[int])
+//     // true
+func Reflect.arrayOf[T](t: Reflect.Type[T]): Reflect.Type[Array[T]]
+
+// Reflect.setOf returns type(Set[T]) for a T held as a type value.
+func Reflect.setOf[T](t: Reflect.Type[T]): Reflect.Type[Set[T]]
+
+// Reflect.mapOf returns type(Map[K, V]) for a K and a V held as type values.
+func Reflect.mapOf[K, V](k: Reflect.Type[K], v: Reflect.Type[V]): Reflect.Type[Map[K, V]]
+
+// Reflect.nullable returns type(T | null) for a T held as a type value. Unions flatten, so a T that
+// already includes null gives the same type.
+//
+//     Reflect.nullable(type(int | null)) == type(int | null)
+//     // true
+func Reflect.nullable[T](t: Reflect.Type[T]): Reflect.Type[T | null]
+
+// Reflect.shape returns one level of t's structure: aliases expanded, unions flattened, and the
+// children as erased type values, so a recursive type is a finite graph that a program walks as
+// deep as it needs.
+//
+//     Reflect.shape(Reflect.erase(type(Array[int])))
+//     // Reflect.Array{ element: int }
+func Reflect.shape(t: Reflect.ErasedType): Reflect.Shape
+
+// Reflect.assignable reports whether a value of type from may be used where to is expected, on
+// two closed types. It is the relation the readers, the builders, and [Reflect.to] use, exposed so
+// that a library can test before calling a function that would panic.
+//
+//     Reflect.assignable(Reflect.erase(type(int)), Reflect.erase(type(int | null)))
+//     // true
+func Reflect.assignable(from: Reflect.ErasedType, to: Reflect.ErasedType): bool
+
+// Reflect.valueOf boxes value with its type t. When t is a union, the box's type is the member
+// value belongs to, found from its kind or tag. The type comes first so that it fixes T before the
+// value is checked against it: Reflect.valueOf(type(Array[int]), []) checks.
+//
+//     Reflect.valueOf(type(int | null), 42)
+//     // Reflect.Value(42: int)
+func Reflect.valueOf[T](t: Reflect.Type[T], value: T): Reflect.Value
+
+// Reflect.to returns the value in d as a T. It panics if d's type is not assignable to T, which is
+// the check an assignment would have made statically.
+//
+//     Reflect.to(Reflect.valueOf(type(int), 42), type(int | null))
+//     // 42
+func Reflect.to[T](d: Reflect.Value, t: Reflect.Type[T]): T
+
+// Reflect.type returns the type of d, never a union or an alias.
+//
+//     Reflect.type(Reflect.valueOf(type(int | null), 42))
+//     // int
+func Reflect.type(d: Reflect.Value): Reflect.ErasedType
+
+// Reflect.same reports whether a and b hold one record, array, map, set, or Bytes, as Record.same,
+// Array.same, Map.same, Set.same, and Bytes.same do, and whether they are == for any other kind. A walker
+// tests each child against the boxes on its path with it to find a cycle, which the readers never
+// detect.
+//
+//     Reflect.same(Reflect.valueOf(type(int), 1), Reflect.valueOf(type(int), 1))
+//     // true
+func Reflect.same(a: Reflect.Value, b: Reflect.Value): bool
+
+// Reflect.scalar returns the value in d in its own kind. It panics if d's type is not null, void,
+// bool, a number, or string.
+func Reflect.scalar(d: Reflect.Value): Reflect.Scalar
+
+// Reflect.items returns an array's elements or a set's members, each boxed at the element type,
+// in a new array read when it is called. It panics if d's type is neither.
+func Reflect.items(d: Reflect.Value): Array[Reflect.Value]
+
+// Reflect.entries returns a map's entries, keys and values boxed at the key and value types, in a
+// new array read when it is called. It panics if d's type is not a map type.
+func Reflect.entries(d: Reflect.Value): Array[Entry[Reflect.Value, Reflect.Value]]
+
+// Reflect.field returns the field name of the record in d, boxed at the field's type. Through an
+// anonymous record type it reaches only the fields that type lists. It panics if d's type is not a
+// record type that lists the field.
+func Reflect.field(d: Reflect.Value, name: string): Reflect.Value
+
+// Reflect.payload returns the base value of the named primitive in d, boxed at the base type. It
+// panics if d's type is not a named primitive type.
+func Reflect.payload(d: Reflect.Value): Reflect.Value
+
+// Reflect.makeScalar boxes v at the scalar type t, the inverse of Reflect.scalar: a decoder that
+// holds only a slot's erased type boxes every leaf through it. It returns null where t is not null,
+// void, bool, a number, or string, or where v is not of t's kind, so the one call tests that a leaf
+// fits the slot. A number converts to any number type as the conversion functions do, except that a
+// conversion that would panic returns null: a fraction, a value out of range, NaN, or an infinity
+// for an integer type, and a finite value beyond the range of a float32 for float32.
+//
+//     Reflect.makeScalar(Reflect.erase(type(int8)), 300)
+//     // null
+func Reflect.makeScalar(t: Reflect.ErasedType, v: Reflect.Scalar): Reflect.Value | null
+
+// Reflect.makeArray returns a new array of the array type t holding the values of items. It
+// panics if t is not an array type, or an item's type is not assignable to the element type.
+func Reflect.makeArray(t: Reflect.ErasedType, items: Array[Reflect.Value]): Reflect.Value
+
+// Reflect.makeSet returns a new set of the set type t holding the values of members, duplicates
+// collapsed. It panics if t is not a set type, or a member's type is not assignable to the member
+// type.
+func Reflect.makeSet(t: Reflect.ErasedType, members: Array[Reflect.Value]): Reflect.Value
+
+// Reflect.makeMap returns a new map of the map type t holding entries, a later entry with an ==
+// key replacing an earlier one. It panics if t is not a map type, or a key's or value's type is
+// not assignable to its slot.
+func Reflect.makeMap(t: Reflect.ErasedType, entries: Array[Entry[Reflect.Value, Reflect.Value]]): Reflect.Value
+
+// Reflect.makeRecord returns a new record of the named record type t with the given fields, each
+// field left out taking its default as a literal evaluates it. The record carries the tag, so is
+// and == work on it as on any literal. It panics if t is not a named record type, a key is not one
+// of its fields, a field's type is not assignable to the field's type, or a field with no default
+// is left out.
+func Reflect.makeRecord(t: Reflect.ErasedType, fields: Map[string, Reflect.Value]): Reflect.Value
+
+// Reflect.makeTagged returns a new value of the named primitive type t over payload. It panics if
+// t is not a named primitive type, or payload's type is not its base.
+func Reflect.makeTagged(t: Reflect.ErasedType, payload: Reflect.Value): Reflect.Value
+
+// File
+//
+// File holds the functions of the file system and of handles: open files, the standard streams, and
+// network connections. Every operation that can fail returns a Result with an Error; a read that
+// waits takes a context. A path is used as written: ~ and $NAME are not expanded as a shell
+// expands them, so a path under the home directory is Path.join([try Os.home(), ...]), and a
+// relative path is taken against the working directory. An empty path is Err in every call that
+// takes one; File.exists("") is false. Only [File.mkdir] creates missing directories: every other
+// call that creates a file, a directory or a link is Err when the directory that would hold it is
+// missing, and those that write a file are Err when a directory is at the path.
+
+// File.Handle is an opaque handle to an open file, a standard stream, a network connection, or a
+// buffer over one ([File.buffered]). The reads of a handle share one buffer, so a program can read
+// lines and then bytes from it. A write is handed to the OS before it returns, all of it or Err,
+// except a write to a buffered handle. A read of a handle opened only for writing, and a write to
+// one opened only for reading, is Err. One goroutine may read a handle while another writes it.
+type File.Handle
+
+// File.Info describes the file at a path, as [File.stat] reports it.
+//
+// name is the last element of the path, also when a link is followed. modified is the time of the
+// last write. isSymlink is true only when stat was told not to follow a link.
+//
+// size is a regular file's length in bytes. For a directory, and for a link described with follow
+// false, it is what the host reports.
+//
+// mode holds the permission bits and the setuid, setgid and sticky bits, at most 0o7777. A link's
+// own mode is what the host reports. On Windows a file is 0o444 when read-only and 0o666 when
+// not, and a directory adds 0o111.
+//
+// uid and gid are the ids of the user and the group that own the file, or null on Windows and
+// WebAssembly, which have none.
+type File.Info = { name: string, size: int, isDir: bool, isSymlink: bool, modified: Time.Instant, mode: int, uid: int | null, gid: int | null }
+
+// File.Entry is one entry of a directory, as [File.readDir] reports it. name is the entry's name,
+// without the directory. isDir and isSymlink describe the entry itself and not what a link points
+// to: a symbolic link has isSymlink true and isDir false, also when it points to a directory, and
+// [File.stat] of its path tells what it points to.
+type File.Entry = { name: string, isDir: bool, isSymlink: bool }
+
+// File.stat returns the name, size, kind, modification time, mode and owner of the file at path. It
+// follows a symbolic link and describes its target, unless follow is false, when it describes the
+// link itself.
+func File.stat(path: string, follow: bool = true): Result[File.Info, Error]
+
+// File.chmod sets the mode of the file at path to mode exactly, following a symbolic link. It is
+// Err for a mode outside 0 ..= 0o7777. On Windows only 0o200 counts: without it the file becomes
+// read-only.
+//
+//     try File.chmod("deploy.ant", 0o755)
+func File.chmod(path: string, mode: int): Result[void, Error]
+
+// File.chown sets the user and the group that own the file at path to the ids uid and gid; -1 keeps
+// one as it is. It follows a symbolic link, unless follow is false, when it changes the link itself.
+// Only root may give a file away. It is Err on Windows.
+//
+//     try File.chown("/home/deploy/.ssh/authorized_keys", 1000, 1000)
+func File.chown(path: string, uid: int, gid: int, follow: bool = true): Result[void, Error]
+
+// File.touch sets the modified and access times of the file at path to time, or to now when time is
+// null, creating an empty file when nothing is there. It never truncates, and it follows a link.
+func File.touch(path: string, time: Time.Instant | null = null): Result[void, Error]
+
+// File.copy copies the contents of the file at from to to, and then sets to's mode to from's. It
+// replaces a file at to unless replace is false, when it is Err if anything is at to; it is Err
+// when to is a directory, or from is not a regular file, such as a FIFO. It follows a symbolic link
+// at either end, does not copy times, and is Err before changing anything when from and to are the
+// same file.
+func File.copy(from: string, to: string, replace: bool = true): Result[void, Error]
+
+// File.copyAll copies the file or the whole tree at from to to, keeping modes and copying the
+// links inside the tree as links. to must not exist or, for a tree, be an empty directory, which
+// keeps its own mode; anything else is Err before anything is copied, as is a to that lies inside
+// from. An error partway through leaves what was copied.
+func File.copyAll(from: string, to: string): Result[void, Error]
+
+// File.symlink makes a symbolic link at link whose target is target, in the order of ln -s. A
+// relative target is relative to the link's directory. It is Err when anything is at link.
+func File.symlink(target: string, link: string): Result[void, Error]
+
+// File.readLink returns the target of the symbolic link at path, as it is stored.
+func File.readLink(path: string): Result[string, Error]
+
+// File.realPath returns path made absolute and clean, with every symbolic link along it resolved.
+// It is Err when the path leads nowhere.
+func File.realPath(path: string): Result[string, Error]
+
+// File.mkdir creates the directory at path, with any parents it lacks, each made as the path names
+// it, so x/../y makes x too. It is Ok when the directory already exists, a link to one included,
+// and Err at a dangling link.
+func File.mkdir(path: string): Result[void, Error]
+
+// File.removeAll removes path and everything below it. It is Ok when nothing is there and the path
+// could hold something, and Err for . and ..; [File.remove] is the form that refuses a directory
+// with entries.
+func File.removeAll(path: string): Result[void, Error]
+
+// File.rename renames or moves the file or directory at from to the path to, replacing a file at
+// to. It is Err when a directory is at to, since there is no "into" form, and across file systems;
+// it is Ok and nothing changes when from and to are the same file.
+func File.rename(from: string, to: string): Result[void, Error]
+
+// File.tempDir creates a new empty directory, mode 0o700, in dir or the host's temporary directory,
+// and returns its path. Its name is pattern with the last * replaced by a random string, or with
+// the string appended when there is no *. Nothing removes it for the program.
+func File.tempDir(pattern: string, dir: string | null = null): Result[string, Error]
+
+// File.tempFile creates a new empty file, mode 0o600, in dir or the host's temporary directory, and
+// returns its path. Its name is pattern with the last * replaced by a random string, or with the
+// string appended when there is no *. Nothing removes it for the program.
+//
+//     let tmp = try File.tempFile("report-*.csv")
+func File.tempFile(pattern: string, dir: string | null = null): Result[string, Error]
+
+// File.walk returns every file below dir, at any depth, as paths relative to dir. It lists files
+// and not directories, follows a link at dir but no link below it, and returns the paths in lexical
+// order, the order in which strings compare.
+func File.walk(dir: string): Result[Array[string], Error]
+
+// File.glob returns the files and directories below dir whose paths relative to dir match
+// pattern. The paths it returns are relative to dir, cleaned, each once, in lexical order. An
+// absolute pattern ignores dir.
+//
+// The syntax is [Path.match]'s. Wildcards skip names that begin with a dot unless hidden is true,
+// ** does not descend through symbolic links, and a pattern that ends in a separator matches
+// directories only.
+//
+// Nothing matching is Ok with an empty array. A malformed pattern is Err, and so is a directory
+// the pattern leads into that cannot be read.
+//
+//     let tests = try File.glob("**/*_test.ant", dir: root)
+func File.glob(pattern: string, dir: string = ".", hidden: bool = false): Result[Array[string], Error]
+
+// File.append opens the file at path for writing at its end, creating it when it does not exist.
+func File.append(path: string): Result[File.Handle, Error]
+
+// File.read reads the whole file at path as text. Bytes that are not valid UTF-8 become U+FFFD;
+// [File.readBytes] keeps them as they are.
+func File.read(path: string): Result[string, Error]
+
+// File.readBytes reads the whole file at path as bytes, unchanged.
+func File.readBytes(path: string): Result[Bytes, Error]
+
+// File.write writes text as UTF-8 to the file at path, creating the file or replacing what it held;
+// a file that exists keeps its mode. With replace false it creates the file only when nothing is at
+// path, and is otherwise Err, having changed nothing.
+func File.write(path: string, text: string, replace: bool = true): Result[void, Error]
+
+// File.writeBytes writes bytes as they are to the file at path, as [File.write] writes text.
+func File.writeBytes(path: string, bytes: Bytes, replace: bool = true): Result[void, Error]
+
+// File.exists reports whether anything exists at path that [File.stat] can reach, a directory
+// included. It follows a symbolic link, so a link that leads nowhere is false, and it is false when
+// stat is Err for any reason, such as a directory on the way that cannot be searched.
+func File.exists(path: string): bool
+
+// File.remove removes the file or empty directory at path. It is Err when nothing is there and on a
+// directory that has entries; [File.removeAll] removes a whole tree.
+func File.remove(path: string): Result[void, Error]
+
+// File.list returns the names of the entries directly in dir, in lexical order, the order in which
+// strings compare, so "10.txt" comes before "9.txt". It follows a link at dir. Unlike [File.walk] it
+// does not descend, and it returns names rather than paths.
+func File.list(dir: string): Result[Array[string], Error]
+
+// File.readDir returns the entries directly in dir, in the order of [File.list], each with its
+// name and its kind. The kind comes with the listing, so telling directories from files costs no
+// [File.stat] per entry. It follows a link at dir. An entry that is a symbolic link is reported
+// as the link, whatever it points to.
+func File.readDir(dir: string): Result[Array[File.Entry], Error]
+
+// File.open opens the file at path for reading. Close it with [File.close]. A directory opens, and a
+// read of it is Err.
+func File.open(path: string): Result[File.Handle, Error]
+
+// File.create opens the file at path for writing, creating it or truncating what it held. With
+// replace false it creates the file only when nothing is at path, and is otherwise Err.
+func File.create(path: string, replace: bool = true): Result[File.Handle, Error]
+
+// File.lock opens the file at path for reading and writing, creating it when it is missing and never
+// truncating it, and waits for an exclusive lock on it. It is Err with ctx's reason when ctx is done
+// first. The lock is released when the handle is closed or the process ends, however it ends; a
+// child process starting at that moment can delay the release until its program has started.
+func File.lock(path: string, ctx: Context | null = null): Result[File.Handle, Error]
+
+// File.tryLock is [File.lock] without the wait: it is Ok(null) when another handle holds the lock.
+//
+//     let lock = try File.tryLock(path)
+//     if lock == null {
+//       eprintln("already running")
+//       Os.exit(1)
+//     }
+func File.tryLock(path: string): Result[File.Handle | null, Error]
+
+// File.isTerminal reports whether f is a terminal, as [[ -t 1 ]] asks of standard output. It is
+// false for a closed handle. A buffered handle answers for the handle under it.
+func File.isTerminal(f: File.Handle): bool
+
+// File.readLine reads the next line from f as text, without its \n or \r\n, and returns null at end
+// of file. When ctx is done first it is Err with ctx's reason, and what it had read stays for the
+// next read of f.
+func File.readLine(f: File.Handle, ctx: Context | null = null): Result[string | null, Error]
+
+// File.writeLine writes line and a newline to f.
+func File.writeLine(f: File.Handle, line: string): Result[void, Error]
+
+// File.pipe copies the rest of src to dst, writing each chunk as it is read, so a source that waits
+// streams. What it read has been written even when ctx ends the copy, which is then Err with ctx's
+// reason. src and dst may be the same connection, which echoes; for a file they may not, which is
+// Err. It closes neither.
+func File.pipe(src: File.Handle, dst: File.Handle, ctx: Context | null = null): Result[void, Error]
+
+// File.close closes f. It is Err when the close fails, and f is closed either way, so a read or a
+// write after it is Err, as is a flush of a buffered handle.
+//
+// It does nothing and is Ok on a handle already closed and on a standard stream, so a deferred
+// close can follow an explicit one.
+//
+// A buffered handle writes its buffer out first, then closes the handle under it, and reports the
+// first error of the two.
+//
+// Called from another goroutine, File.close ends a read or a write in progress on f with an Err.
+// It does not wait behind a write of a buffered handle: it closes the handle under it at once,
+// which ends that write, and is Err when what the buffer held is lost.
+func File.close(f: File.Handle): Result[void, Error]
+
+// File.readAll reads the rest of f as text. Bytes that are not valid UTF-8 become U+FFFD.
+func File.readAll(f: File.Handle, ctx: Context | null = null): Result[string, Error]
+
+// File.readChunk reads at least 1 and at most max bytes from f, returning as soon as there are any.
+// It returns null at end of file and is Err when max is below 1. It is the read for a stream whose
+// pieces have no fixed size.
+func File.readChunk(f: File.Handle, max: int, ctx: Context | null = null): Result[Bytes | null, Error]
+
+// File.readExactly reads exactly n bytes from f, waiting until all of them have arrived. It returns
+// null at end of file, is Err with the message "unexpected end of file" when the input ends
+// partway, discarding the bytes it read, and is Err when n is below 0. An n of 0 gives empty Bytes
+// without reading, at the end of the file too.
+func File.readExactly(f: File.Handle, n: int, ctx: Context | null = null): Result[Bytes | null, Error]
+
+// File.writeChunk writes bytes to f as they are.
+func File.writeChunk(f: File.Handle, bytes: Bytes): Result[void, Error]
+
+// File.writeText writes text to f as UTF-8, without adding a newline.
+func File.writeText(f: File.Handle, text: string): Result[void, Error]
+
+// File.buffered returns a handle over f that collects writes in a buffer of size bytes, for a
+// loop of many small writes. The buffer is written to f when a write does not fit, at
+// [File.flush], and at [File.close], and at nothing else: a buffered handle neither flushed nor
+// closed when the run ends loses what it holds.
+//
+// A size below 1 gives the default. When f is itself buffered with at least size bytes,
+// File.buffered returns f.
+//
+// A read of the handle reads f. A write to f itself goes past the buffer.
+//
+// A write is Err at once when f cannot be written, such as a handle from [File.open]. The first
+// error from writing the buffer out is kept, and every later write and flush returns it, as does
+// the first close.
+func File.buffered(f: File.Handle, size: int = 4096): File.Handle
+
+// File.flush writes out the buffer of a buffered handle, and of every buffered handle under it, so
+// that what was written to f has been handed to the OS. On a handle that is not buffered it does
+// nothing and is Ok; on a closed buffered handle it is Err.
+func File.flush(f: File.Handle): Result[void, Error]
+
+// File.sync flushes f as [File.flush] does, then has the OS write the file to storage, so that what
+// was written survives a crash or a power loss. Sync a temporary file before renaming it into place.
+// It is Err where the OS refuses, as for a pipe, and for a connection or a closed handle.
+func File.sync(f: File.Handle): Result[void, Error]
+
+// Path
+//
+// Path holds pure functions over paths in the host's convention: / on Unix, \ and drive letters on
+// Windows. They work on the text and never touch the file system, except [Path.abs].
+
+// Path.join joins parts with the path separator and cleans the result. It skips empty parts, so no
+// parts, or empty ones only, give ".".
+//
+//     Path.join(["a", "b/../c", "d.ant"])   // "a/c/d.ant"
+//     Path.join(["", "a"])                  // "a"
+func Path.join(parts: Array[string]): string
+
+// Path.base returns the last element of p after dropping trailing separators, the separator for a
+// path made only of separators, or "." when p is empty.
+//
+//     Path.base("a/b.ant")   // "b.ant"
+//     Path.base("a/b/")      // "b"
+func Path.base(p: string): string
+
+// Path.dir returns p up to its last separator, cleaned, or "." when there is none.
+//
+//     Path.dir("a/b.ant")   // "a"
+//     Path.dir("b.ant")     // "."
+//     Path.dir("a/b/")      // "a/b"
+func Path.dir(p: string): string
+
+// Path.ext returns the suffix of p from the last dot after its last separator, or "" when there is
+// none.
+//
+//     Path.ext("a/b.tar.gz")   // ".gz"
+//     Path.ext("a/b")          // ""
+func Path.ext(p: string): string
+
+// Path.clean returns the shortest path equivalent to p, working on the text alone: one separator
+// for each run, no . elements and no trailing separator, and each .. removed with the element
+// before it. A .. right after the root is dropped; one at the start of a relative path is kept.
+//
+//     Path.clean("a//b/./c/..")   // "a/b"
+//     Path.clean("/../a")         // "/a"
+func Path.clean(p: string): string
+
+// Path.isAbs reports whether p begins at a root: / on Unix; a drive and \, or \\host\share, on
+// Windows, where \x and C:x are not absolute.
+func Path.isAbs(p: string): bool
+
+// Path.abs returns p as an absolute path, resolved against the working directory and cleaned, so ""
+// gives the working directory. It is Err only when Os.cwd would be.
+func Path.abs(p: string): Result[string, Error]
+
+// Path.rel returns target as a path relative to base, working on the cleaned text. It is Err when
+// no relative path leads there: when one path is absolute and the other is not, when they are on
+// different Windows volumes, or when base climbs out with .. further than target does.
+//
+//     Path.rel("/a/b", "/a/c/d")   // Ok{ value: "../c/d" }
+func Path.rel(base: string, target: string): Result[string, Error]
+
+// Path.match reports whether the whole of path matches the glob pattern, element by element. It
+// looks only at the text, and is Err on a malformed pattern.
+//
+// In pattern, * is any run of characters within an element, and ? is one character. [a-z] is one
+// character of a set, and [^a-z] or [!a-z] one outside it. ** as a whole element is zero or more
+// elements, or one or more as the last.
+//
+// On Unix \ before a character makes it stand for itself. On Windows \ separates elements, and
+// brackets escape instead, as in [*].
+//
+// A wildcard, a set included, does not match a dot that begins an element unless hidden is true.
+// The empty path is one empty element, and a trailing separator adds none.
+//
+//     Path.match("**/*.ant", "src/main.ant")   // Ok{ value: true }
+//     Path.match("*", ".env")                  // Ok{ value: false }
+func Path.match(pattern: string, path: string, hidden: bool = false): Result[bool, Error]
+
+// Http
+//
+// Http holds an HTTP client and server. A request reads the whole response, and a server calls a
+// handler for each request on a goroutine of its own.
+
+// Http.Response is the response to a client request. Its body is held once, as received, in bytes;
+// [Http.text] decodes it. The headers hold one string
+// per name, a repeated header joined with ", ", in order of name, each name in canonical form, as
+// Go's CanonicalHeaderKey gives it: "content-type" is read as headers["Content-Type"].
+type Http.Response = { status: int, headers: Map[string, string], bytes: Bytes }
+
+// Http.Reply is what an [Http.serve] handler returns to answer a request.
+//
+// body is sent as given: a string as its UTF-8, and Bytes as they are, copied when the handler
+// returns. A 204 or 304 reply has no body and no Content-Length.
+//
+// The reply carries the headers given, plus Date and Content-Length from body, which replaces a
+// Content-Length the handler gives.
+//
+// A status outside 200 to 599 panics, and so do two header names that differ only in case.
+type Http.Reply = { status: int, headers: Map[string, string], body: string | Bytes }
+
+// Http.Request is a request that [Http.serve] passes to its handler. path is decoded, query is raw
+// for [Url.parseQuery], and remote is the client's "ip:port". The body is held once, in bytes, as in
+// [Http.Response], and the headers hold one string per name, Host first and the rest in order of
+// name, each name in canonical form.
+type Http.Request = { method: string, path: string, query: string, headers: Map[string, string], bytes: Bytes, remote: string }
+
+// Http.request sends one request to url, with method, body, and headers as given, and reads the
+// whole response. url is http or https, and an https request verifies the server's certificate.
+//
+// The client adds two headers: Host from url, unless headers give one, and Content-Length from
+// body. It adds no other.
+//
+// A response of any status is Ok, and no redirect is followed. Err means that no response came:
+// a malformed url, a method that is not a token, header names that differ only in case, no
+// connection, the timeout, or a done ctx.
+//
+// The message of an Err is the method in lower case, the url as given, and the reason, as in
+// get "http://127.0.0.1:1/": connection refused. A method that is not a token is shown as
+// request. A timeout that passes gives "timeout" alone, and a done ctx its reason alone.
+//
+// timeout bounds the whole call, and null sets no deadline. A timeout that is not positive, or
+// that has years, months, or weeks, is an Err. When both timeout and ctx are given, the earlier
+// wins.
+func Http.request(method: string, url: string, body: string | Bytes = "", headers: Map[string, string] = Map{}, timeout: Time.Duration | null = null, ctx: Context | null = null): Result[Http.Response, Error]
+
+// Http.get sends a GET request to url and reads the whole response. It is [Http.request] with the
+// method "GET" and an empty body.
+func Http.get(url: string, headers: Map[string, string] = Map{}, timeout: Time.Duration | null = null, ctx: Context | null = null): Result[Http.Response, Error]
+
+// Http.post sends body to url in a POST request and reads the whole response. It is [Http.request]
+// with the method "POST".
+func Http.post(url: string, body: string | Bytes, headers: Map[string, string] = Map{}, timeout: Time.Duration | null = null, ctx: Context | null = null): Result[Http.Response, Error]
+
+// Http.serve answers every request that arrives on l by calling handler on a goroutine of its
+// own. It speaks plain HTTP.
+//
+// It returns Ok once ctx is done and the requests in flight have finished, waiting at most five
+// seconds for them. When ctx is null it serves until the run is cancelled. It closes l on return,
+// and is Err when l is closed under it.
+//
+// A panic in handler sends status 500. A reply status outside 200 to 599, or reply header names
+// that differ only in case, panic in the handler's goroutine.
+//
+//     var l = try Net.listen(":8080")
+//     try Http.serve(l, { Http.Reply{ status: 200, headers: Map{}, body: "hi ${x.path}" } })
+func Http.serve(l: Net.Listener, handler: func(Http.Request): Http.Reply, ctx: Context | null = null): Result[void, Error]
+
+// Http.text returns the body of r decoded as UTF-8, with bytes that are not valid UTF-8 as U+FFFD,
+// as all text from outside is. It decodes on every call, so a program that needs the text twice
+// binds it once.
+//
+//     var r = try Http.get("https://example.com/data.json")
+//     var data = try Json.parse(r.text())
+func Http.text(r: Http.Response | Http.Request): string
+
+// Time
+//
+// Time holds dates, times, zones, and durations, after JavaScript's Temporal: exact time and
+// wall-clock time are different types, a zone is named and carried, and nothing assumes UTC or the
+// host's zone. Dates are in the ISO 8601 calendar, the proleptic Gregorian one, with a year 0 and
+// negative years. The time types are opaque, immutable, and compared by value. Unlike the other I/O
+// namespaces, Time is computation and panics on an argument that cannot be.
+
+// Time.Zone is a time zone: a zone of the IANA database, such as Europe/Stockholm, or a fixed
+// offset, such as +05:30. Two named zones are equal when they are aliases of one zone, two offset
+// zones when their offsets are, and a named zone never equals an offset zone. See [Time.zone].
+type Time.Zone
+
+// Time.Instant is a moment on the time line, counted in nanoseconds since the Unix epoch, with no
+// zone and no calendar. It renders as 2026-10-22T14:03:05.5Z and spans 100 million days each way
+// from the epoch.
+type Time.Instant
+
+// Time.ZonedDateTime is an instant seen in a zone, the only type that knows both the moment and the
+// wall-clock time there. It renders with its offset and zone both, as
+// 2024-11-03T01:00:00-04:00[America/New_York], so the moment survives a round trip even where the
+// wall-clock time is ambiguous; two values are == when they are the same moment in the same zone.
+type Time.ZonedDateTime
+
+// Time.PlainDate is a calendar date with no time and no zone, such as a birthday. It renders as
+// 2026-10-22.
+type Time.PlainDate
+
+// Time.PlainTime is a wall-clock time of day with no date and no zone, such as an alarm. It renders
+// as 14:03:05, with a fractional second to its last nonzero digit when there is one.
+type Time.PlainTime
+
+// Time.PlainDateTime is a date and a wall-clock time with no zone, such as a meeting before its
+// zone is known. It renders as 2026-10-22T14:03:05; [Time.toZoned] places it in a zone.
+type Time.PlainDateTime
+
+// Time.Point is any of the five time types, the ones [Time.add], [Time.until] and [Time.compare]
+// serve.
+type Time.Point = Time.Instant | Time.ZonedDateTime | Time.PlainDate | Time.PlainTime | Time.PlainDateTime
+
+// Time.Wall is the time types with fields, the ones [Time.with] serves.
+type Time.Wall = Time.ZonedDateTime | Time.PlainDate | Time.PlainTime | Time.PlainDateTime
+
+// Time.Dated is the time types with a date, the ones the date fields such as [Time.year] read.
+type Time.Dated = Time.ZonedDateTime | Time.PlainDate | Time.PlainDateTime
+
+// Time.Timed is the time types with a time of day, the ones the time fields such as [Time.hour]
+// read.
+type Time.Timed = Time.ZonedDateTime | Time.PlainTime | Time.PlainDateTime
+
+// Time.Duration is an amount of time in ten fields, years down to nanoseconds, all of one sign and
+// kept as given. 90 minutes stays 90 minutes until [Time.roundDuration] balances it, and two
+// durations are == only when all ten fields are, so PT90M and PT1H30M are not. It renders in ISO
+// 8601 form, as P1Y2M3DT4H5M6.5S, -PT1H or PT0S.
+type Time.Duration
+
+// Time.Compatible is the disambiguation that moves a wall-clock time in a gap forward by the length
+// of the gap, as Time.Later does, and takes the earlier instant for one in an overlap. It is the
+// default, and what the common date libraries do.
+type Time.Compatible = {}
+
+// Time.Earlier is the disambiguation that takes the earlier instant for a wall-clock time in an
+// overlap, and reads one in a gap with the offset from after the change, which moves it back by the
+// length of the gap.
+type Time.Earlier = {}
+
+// Time.Later is the disambiguation that takes the later instant for a wall-clock time in an
+// overlap, and reads one in a gap with the offset from before the change, which moves it forward by
+// the length of the gap.
+type Time.Later = {}
+
+// Time.Disambiguation says which instant to take for a wall-clock time that a daylight-saving
+// change skipped or repeated in a zone. Such a time has no instant in a gap and two in an overlap;
+// [Time.possibleInstants] lists them.
+type Time.Disambiguation = Time.Compatible | Time.Earlier | Time.Later
+
+// Time.Year is the unit of a calendar year, which has no fixed length.
+type Time.Year = {}
+
+// Time.Month is the unit of a calendar month, which has no fixed length.
+type Time.Month = {}
+
+// Time.Week is the unit of a calendar week, a calendar unit like Time.Year and Time.Month.
+type Time.Week = {}
+
+// Time.Day is the unit of a calendar day, 24 hours except in a zone on the day of a daylight-saving
+// change.
+type Time.Day = {}
+
+// Time.Hour is the unit of an hour, an exact unit.
+type Time.Hour = {}
+
+// Time.Minute is the unit of a minute, an exact unit.
+type Time.Minute = {}
+
+// Time.Second is the unit of a second, an exact unit.
+type Time.Second = {}
+
+// Time.Millisecond is the unit of a millisecond, an exact unit.
+type Time.Millisecond = {}
+
+// Time.Microsecond is the unit of a microsecond, an exact unit.
+type Time.Microsecond = {}
+
+// Time.Nanosecond is the unit of a nanosecond, the smallest unit.
+type Time.Nanosecond = {}
+
+// Time.Unit names a field of a duration, from years down to nanoseconds. Years, months, weeks and
+// days are calendar units that move the wall clock; hours and smaller are exact units that move the
+// instant.
+type Time.Unit = Time.Year | Time.Month | Time.Week | Time.Day | Time.Hour | Time.Minute | Time.Second | Time.Millisecond | Time.Microsecond | Time.Nanosecond
+
+// Time.Ceil is the rounding mode toward positive infinity.
+type Time.Ceil = {}
+
+// Time.Floor is the rounding mode toward negative infinity.
+type Time.Floor = {}
+
+// Time.Expand is the rounding mode away from zero.
+type Time.Expand = {}
+
+// Time.Trunc is the rounding mode toward zero.
+type Time.Trunc = {}
+
+// Time.HalfCeil is the rounding mode to the nearest multiple, with a tie toward positive infinity.
+type Time.HalfCeil = {}
+
+// Time.HalfFloor is the rounding mode to the nearest multiple, with a tie toward negative infinity.
+type Time.HalfFloor = {}
+
+// Time.HalfExpand is the rounding mode to the nearest multiple, with a tie away from zero, as
+// Math.round does. It is the default.
+type Time.HalfExpand = {}
+
+// Time.HalfTrunc is the rounding mode to the nearest multiple, with a tie toward zero.
+type Time.HalfTrunc = {}
+
+// Time.HalfEven is the rounding mode to the nearest multiple, with a tie to the even multiple.
+type Time.HalfEven = {}
+
+// Time.RoundingMode says how [Time.round] and [Time.roundDuration] round. The default is
+// Time.HalfExpand.
+type Time.RoundingMode = Time.Ceil | Time.Floor | Time.Expand | Time.Trunc | Time.HalfCeil | Time.HalfFloor | Time.HalfExpand | Time.HalfTrunc | Time.HalfEven
+
+// Time.utc is the named zone UTC, whose offset is +00:00 at every instant. Being named, it is not
+// == to the offset zone Time.zone("+00:00").
+let Time.utc: Time.Zone
+
+// Time.zone returns the zone named by id, a name of the IANA database in any letter case or a fixed
+// offset. An alias such as Asia/Calcutta is accepted, and an offset may be written ±HH:MM, ±HHMM or
+// ±HH, below 24 hours; anything else, the empty string included, is an Err.
+func Time.zone(id: string): Result[Time.Zone, Error]
+
+// Time.localZone returns the host's zone. It is the zone the TZ environment variable names, with a
+// leading colon dropped, else the one the system's setting names; an offset in TZ, which POSIX
+// reads as west of UTC, is passed over. When neither names a zone of the database, it is the fixed
+// offset the host reports at the moment of the call.
+func Time.localZone(): Time.Zone
+
+// Time.zoneId returns the identifier of z: its name as the database spells it, or its offset as
+// ±HH:MM, with + for a zero offset.
+//
+//     Time.zoneId(Result.unwrap(Time.zone("asia/calcutta")))   // "Asia/Calcutta"
+//     Time.zoneId(Result.unwrap(Time.zone("+0530")))           // "+05:30"
+func Time.zoneId(z: Time.Zone): string
+
+// Time.now returns the current instant from the wall clock, which the host may set forward or back,
+// so a later call can return an earlier instant; measure elapsed time with [Time.monotonic].
+func Time.now(): Time.Instant
+
+// Time.nowIn returns the current instant seen in zone z, read from the wall clock as [Time.now]
+// reads it.
+func Time.nowIn(z: Time.Zone): Time.ZonedDateTime
+
+// Time.sleep blocks the calling goroutine for d, or until ctx is done when ctx is not null. Hours
+// and smaller are exact and a day is 24 hours; a zero or negative d returns at once, and a span
+// beyond about 292 years is taken as that. It panics if d has years, months or weeks.
+func Time.sleep(d: Time.Duration, ctx: Context | null = null): void
+
+// Time.ticker returns a channel that receives the current instant every d, counted from the call.
+// It holds one tick and drops a tick that finds it full, so a slow reader gets one tick, not a
+// burst. It stops when ctx is done, or when the run ends if ctx is null, and is never closed. It
+// panics if d is zero or negative or has years, months or weeks.
+func Time.ticker(d: Time.Duration, ctx: Context | null = null): Channel[Time.Instant]
+
+// Time.monotonic returns milliseconds from an arbitrary origin, for measuring elapsed time. Only
+// the difference of two readings means anything. Changes to the wall clock do not affect it, and a
+// later reading in the same run, on any goroutine, is never smaller than an earlier one.
+func Time.monotonic(): int
+
+// Time.fromEpochMillis returns the instant ms milliseconds after the Unix epoch, or before it when
+// ms is negative. It panics if the result is beyond the range of an instant, 100 million days each
+// way.
+func Time.fromEpochMillis(ms: int): Time.Instant
+
+// Time.fromEpochNanos returns the instant ns nanoseconds after the Unix epoch, or before it when ns
+// is negative.
+func Time.fromEpochNanos(ns: int): Time.Instant
+
+// Time.epochMillis returns the milliseconds from the Unix epoch to t, rounded down. Every instant
+// fits.
+//
+//     Time.epochMillis(Time.fromEpochNanos(-1))   // -1
+func Time.epochMillis(t: Time.Instant | Time.ZonedDateTime): int
+
+// Time.epochNanos returns the nanoseconds from the Unix epoch to t. It panics if t is outside
+// 1677-09-21 to 2262-04-11, beyond which the count does not fit in an int.
+func Time.epochNanos(t: Time.Instant | Time.ZonedDateTime): int
+
+// Time.plainDate returns the date with the given year, month and day. It panics if there is no such
+// date, such as month 13 or February 30; check input from the world against [Time.daysInMonth]
+// first, or hand its text to [Time.parsePlainDate].
+func Time.plainDate(year: int, month: int, day: int): Time.PlainDate
+
+// Time.plainTime returns the time of day with the given fields, each 0 when omitted. It panics if a
+// field is out of range: hour 0 to 23, minute and second 0 to 59, the subsecond fields 0 to 999.
+func Time.plainTime(hour: int = 0, minute: int = 0, second: int = 0, millisecond: int = 0, microsecond: int = 0, nanosecond: int = 0): Time.PlainTime
+
+// Time.plainDateTime returns the wall-clock date and time made of date and time.
+func Time.plainDateTime(date: Time.PlainDate, time: Time.PlainTime): Time.PlainDateTime
+
+// Time.duration returns a duration with the given fields, each 0 when omitted and kept as given. It
+// panics if the fields have mixed signs, if years, months, weeks or days reach 2^32 in magnitude,
+// or if the time part, days counted as 24 hours, reaches 2^53 seconds. A constant span of hours and
+// smaller units is written as a duration literal instead, such as 2h30m or 500ms.
+//
+//     Time.duration(hours: 1, minutes: 30, milliseconds: 500)   // PT1H30M0.5S
+func Time.duration(years: int = 0, months: int = 0, weeks: int = 0, days: int = 0, hours: int = 0, minutes: int = 0, seconds: int = 0, milliseconds: int = 0, microseconds: int = 0, nanoseconds: int = 0): Time.Duration
+
+// Time.parseInstant parses an instant from s, such as 2026-10-22T14:03:05Z. The text needs a date,
+// a time, and Z or an offset; a bracketed zone is ignored. Text it cannot parse is an Err.
+//
+//     Time.parseInstant("2026-10-22T16:03:05+02:00")   // Ok{ value: 2026-10-22T14:03:05Z }
+func Time.parseInstant(s: string): Result[Time.Instant, Error]
+
+// Time.parseZoned parses a zoned date-time from s, such as
+// 2026-10-22T16:03:05+02:00[Europe/Stockholm]. The text needs a bracketed zone, read in any letter
+// case. Without an offset, the wall-clock time is placed in the zone by disambiguation; with Z, the
+// moment is taken and shown in the zone; an offset the zone does not have at that time is an Err,
+// as is text it cannot parse.
+func Time.parseZoned(s: string, disambiguation: Time.Disambiguation = Time.Compatible{}): Result[Time.ZonedDateTime, Error]
+
+// Time.parsePlainDate parses a date from s, such as 2026-10-22. It also takes the longer forms, up
+// to a full zoned string, and keeps their date; the whole string must still be well formed, with a
+// date that exists, a time in range and a valid offset, though the name in a bracketed zone is not
+// looked up. Z with no bracketed zone, and text it cannot parse, are an Err.
+//
+//     let s = "2026-10-22T16:03:05+02:00[Europe/Stockholm]"
+//     Time.parsePlainDate(s)   // Ok{ value: 2026-10-22 }
+func Time.parsePlainDate(s: string): Result[Time.PlainDate, Error]
+
+// Time.parsePlainTime parses a time of day from s, such as 14:03:05.123. It takes HH:MM, HH:MM:SS
+// or up to nine digits of fraction, alone or after a date, and keeps the time of a longer form; the
+// whole string must still be well formed, with a date that exists and a valid offset, though the
+// name in a bracketed zone is not looked up. Z with no bracketed zone, and text it cannot parse,
+// are an Err.
+func Time.parsePlainTime(s: string): Result[Time.PlainTime, Error]
+
+// Time.parsePlainDateTime parses a date and time from s, such as 2026-10-22T14:03:05, with T or a
+// space between them. It keeps the date and time of a longer form, which must still be well formed,
+// with a valid offset, though the name in a bracketed zone is not looked up. Z with no bracketed
+// zone, and text it cannot parse, are an Err.
+func Time.parsePlainDateTime(s: string): Result[Time.PlainDateTime, Error]
+
+// Time.parseDuration parses a duration from s, in ISO 8601 or in Go's notation. Text it cannot
+// parse is an Err.
+//
+// Text whose first character after an optional sign is P is ISO 8601, such as P1Y2M3DT4H5M6.5S,
+// -PT1H or PT0S. Its form is PnYnMnWnDTnHnMnS, where only the last time component may have a
+// fraction.
+//
+// Other text is read as Go's time.ParseDuration reads it, such as 2h30m, -500ms or 1.5µs. It is
+// 0, or components of a number and a unit of h, m, s, ms, us, µs or ns, in any order and
+// repeating, each adding to its own field.
+//
+// Either way the whole fields are kept as written, and a fraction is spread into the smaller
+// fields, so PT1.5H and 1.5h are 1 hour and 30 minutes.
+func Time.parseDuration(s: string): Result[Time.Duration, Error]
+
+// Time.inZone returns the instant t seen in zone z.
+func Time.inZone(t: Time.Instant, z: Time.Zone): Time.ZonedDateTime
+
+// Time.withZone returns the instant of t seen in zone z instead.
+func Time.withZone(t: Time.ZonedDateTime, z: Time.Zone): Time.ZonedDateTime
+
+// Time.toZoned places the wall-clock time t in zone z. A time that a daylight-saving change skipped
+// or repeated is resolved by disambiguation, by default Time.Compatible, which moves a time in a
+// gap forward by the length of the gap and takes the earlier instant in an overlap;
+// [Time.possibleInstants] shows the choices.
+//
+//     let ny = Result.unwrap(Time.zone("America/New_York"))
+//     let t = Result.unwrap(Time.parsePlainDateTime("2024-03-10T02:30"))
+//     Time.toZoned(t, ny)   // 2024-03-10T03:30:00-04:00[America/New_York]
+func Time.toZoned(t: Time.PlainDateTime, z: Time.Zone, disambiguation: Time.Disambiguation = Time.Compatible{}): Time.ZonedDateTime
+
+// Time.possibleInstants returns the instants at which zone z shows the wall-clock time t, earliest
+// first. There are none in a daylight-saving gap, two in an overlap and one otherwise, so a program
+// that refuses ambiguous times tests the length.
+func Time.possibleInstants(t: Time.PlainDateTime, z: Time.Zone): Array[Time.Instant]
+
+// Time.toInstant returns the instant of t, without its zone.
+func Time.toInstant(t: Time.ZonedDateTime): Time.Instant
+
+// Time.toPlainDate returns the date of t, as its wall clock shows it.
+func Time.toPlainDate(t: Time.ZonedDateTime | Time.PlainDateTime): Time.PlainDate
+
+// Time.toPlainTime returns the time of day of t, as its wall clock shows it.
+func Time.toPlainTime(t: Time.ZonedDateTime | Time.PlainDateTime): Time.PlainTime
+
+// Time.toPlainDateTime returns the date and time of t as its wall clock shows it, without its zone.
+func Time.toPlainDateTime(t: Time.ZonedDateTime): Time.PlainDateTime
+
+// Time.startOfDay returns the first instant of the date of t in its zone. That is midnight, except
+// on a day whose midnight a daylight-saving change skipped.
+//
+//     let t = Result.unwrap(Time.parseZoned("2024-09-08T12:00[America/Santiago]"))
+//     Time.startOfDay(t)   // 2024-09-08T01:00:00-03:00[America/Santiago]
+func Time.startOfDay(t: Time.ZonedDateTime): Time.ZonedDateTime
+
+// Time.zoneOf returns the zone of t.
+func Time.zoneOf(t: Time.ZonedDateTime): Time.Zone
+
+// Time.offset returns the offset of t from UTC as ±HH:MM, such as +02:00, with seconds as well when
+// a historical offset has some. The string of t rounds its offset to the minute; this does not.
+func Time.offset(t: Time.ZonedDateTime): string
+
+// Time.offsetSeconds returns the offset of t from UTC in seconds, positive east of Greenwich.
+func Time.offsetSeconds(t: Time.ZonedDateTime): int
+
+// Time.hoursInDay returns the length in hours of the date of t in its zone: 24.0 on most days, 23.0
+// or 25.0 on a daylight-saving change, 23.5 or 24.5 on Lord Howe Island.
+func Time.hoursInDay(t: Time.ZonedDateTime): float64
+
+// Time.nextTransition returns the earliest moment after t at which the zone of t changes its
+// offset, in that zone. It is null when there is none, as for an offset zone or a zone that has
+// stopped changing.
+//
+//     let t = Result.unwrap(Time.parseZoned("2024-06-01T00:00[America/New_York]"))
+//     Time.nextTransition(t)   // 2024-11-03T01:00:00-05:00[America/New_York]
+func Time.nextTransition(t: Time.ZonedDateTime): Time.ZonedDateTime | null
+
+// Time.previousTransition returns the latest moment before t at which the zone of t changed its
+// offset, in that zone. It is null when there is none, as for an offset zone.
+func Time.previousTransition(t: Time.ZonedDateTime): Time.ZonedDateTime | null
+
+// Time.year returns the year of t.
+func Time.year(t: Time.Dated): int
+
+// Time.month returns the month of t, 1 for January to 12 for December.
+func Time.month(t: Time.Dated): int
+
+// Time.day returns the day of the month of t, from 1.
+func Time.day(t: Time.Dated): int
+
+// Time.dayOfWeek returns the day of the week of t, 1 for Monday to 7 for Sunday, as in ISO 8601.
+func Time.dayOfWeek(t: Time.Dated): int
+
+// Time.dayOfYear returns the day of the year of t, 1 for January 1 to 365, or 366 in a leap year.
+func Time.dayOfYear(t: Time.Dated): int
+
+// Time.weekOfYear returns the ISO 8601 week of t, 1 to 53. Weeks start on Monday and week 1 holds
+// the year's first Thursday, so days around New Year can fall in a week of the neighbouring year;
+// [Time.yearOfWeek] gives that year.
+//
+//     Time.weekOfYear(Time.plainDate(2027, 1, 1))   // 53
+func Time.weekOfYear(t: Time.Dated): int
+
+// Time.yearOfWeek returns the year that the ISO 8601 week of t belongs to, which differs from
+// [Time.year] around New Year.
+//
+//     Time.yearOfWeek(Time.plainDate(2027, 1, 1))   // 2026
+func Time.yearOfWeek(t: Time.Dated): int
+
+// Time.daysInMonth returns the number of days in the month of t, 28 to 31.
+func Time.daysInMonth(t: Time.Dated): int
+
+// Time.daysInYear returns the number of days in the year of t, 365 or 366.
+func Time.daysInYear(t: Time.Dated): int
+
+// Time.inLeapYear reports whether the year of t has 366 days: a year divisible by 4, except a
+// century year not divisible by 400, so 2000 and 0 are leap years and 1900 is not.
+func Time.inLeapYear(t: Time.Dated): bool
+
+// Time.hour returns the hour of t, 0 to 23.
+func Time.hour(t: Time.Timed): int
+
+// Time.minute returns the minute of t, 0 to 59.
+func Time.minute(t: Time.Timed): int
+
+// Time.second returns the second of t, 0 to 59.
+func Time.second(t: Time.Timed): int
+
+// Time.millisecond returns the millisecond within the second of t, 0 to 999.
+func Time.millisecond(t: Time.Timed): int
+
+// Time.microsecond returns the microsecond within the millisecond of t, 0 to 999.
+func Time.microsecond(t: Time.Timed): int
+
+// Time.nanosecond returns the nanosecond within the microsecond of t, 0 to 999.
+func Time.nanosecond(t: Time.Timed): int
+
+// Time.with returns t with the named fields replaced and the others kept. A field out of range is
+// constrained, so month 13 is December and day 31 in April is April 30. A PlainDate takes only the
+// date fields and a PlainTime only the time fields, and panics on another; on a ZonedDateTime the
+// new wall-clock time keeps the offset of t when the zone has it then, and is placed by
+// disambiguation otherwise.
+//
+//     Time.with(Time.plainDate(2026, 4, 10), day: 31)   // 2026-04-30
+func Time.with[T: Time.Wall](t: T, year: int | null = null, month: int | null = null, day: int | null = null, hour: int | null = null, minute: int | null = null, second: int | null = null, millisecond: int | null = null, microsecond: int | null = null, nanosecond: int | null = null, disambiguation: Time.Disambiguation = Time.Compatible{}): T
+
+// Time.add returns t moved by d. The calendar part goes first, years then months with the day
+// constrained, then weeks and days, and hours and smaller after; on a ZonedDateTime the calendar
+// result is placed in the zone by Time.Compatible before the exact part moves the instant. A
+// PlainDate takes the exact part as whole 24-hour days and a PlainTime ignores the calendar part
+// and wraps around the clock. It panics if t is an Instant and d has years, months, weeks or days.
+//
+//     Time.plainDate(2024, 1, 31) | Time.add(Time.duration(months: 1))   // 2024-02-29
+//     Time.plainTime(23, 30) | Time.add(2h)                              // 01:30:00
+func Time.add[T: Time.Point](t: T, d: Time.Duration): T
+
+// Time.subtract returns t moved back by d, which is Time.add(t, Time.negate(d)). It panics as
+// [Time.add] does.
+func Time.subtract[T: Time.Point](t: T, d: Time.Duration): T
+
+// Time.until returns the duration from from to to, negative when to is earlier.
+//
+// Its fields are balanced up to largestUnit: Time.Day gives days and smaller units, and
+// Time.Month gives months, days, and smaller units. largestUnit defaults to Time.Second for an
+// Instant, Time.Hour for a ZonedDateTime or a PlainTime, and Time.Day otherwise.
+//
+// Months count from from: one has passed when the day of the month reaches that of from. Days
+// between ZonedDateTimes in one zone are the zone's real days.
+//
+// Time.until panics on a largestUnit above Hour for an Instant or a PlainTime, and on one below
+// Day for a PlainDate. It also panics on Day or larger between ZonedDateTimes in different zones.
+//
+//     let jan31 = Time.plainDate(2026, 1, 31)
+//     Time.until(jan31, Time.plainDate(2026, 2, 28), largestUnit: Time.Month{})   // P28D
+func Time.until[T: Time.Point](from: T, to: T, largestUnit: Time.Unit | null = null): Time.Duration
+
+// Time.since returns the duration from other to t, counted from t. It is Time.negate(Time.until(t,
+// other)), and for calendar units can differ from Time.until(other, t), whose anchor is other. It
+// panics as [Time.until] does.
+//
+//     let feb29 = Time.plainDate(2024, 2, 29)
+//     let mar31 = Time.plainDate(2024, 3, 31)
+//     Time.since(mar31, feb29, largestUnit: Time.Month{})   // P1M
+//     Time.until(feb29, mar31, largestUnit: Time.Month{})   // P1M2D
+func Time.since[T: Time.Point](t: T, other: T, largestUnit: Time.Unit | null = null): Time.Duration
+
+// Time.round rounds t to a multiple of increment of smallestUnit. mode says which way, and by
+// default it is to the nearest multiple, with a tie away from zero.
+//
+// It rounds the time since the start of the day, or since the epoch for an Instant. A PlainTime
+// that rounds up to 24:00 wraps to 00:00:00, and the other wall-clock types move to the next day.
+// A ZonedDateTime rounded to Day picks the start of its day or of the next, by how much of the
+// real day has passed.
+//
+// increment must be positive. For a wall-clock type it must also divide the next larger unit (24
+// hours, 60 minutes or seconds, 1000 of a smaller unit) and be smaller than it, and for Day it
+// must be 1. For an Instant it must divide a day, and may be all of it, so 24 hours rounds to a
+// midnight of UTC.
+//
+// Time.round panics on an increment that breaks these rules, on Year, Month or Week, and on Day
+// for an Instant or a PlainTime.
+//
+//     Time.round(Time.plainTime(14, 37), Time.Minute{}, increment: 15)   // 14:30:00
+func Time.round[T: Time.Instant | Time.Timed](t: T, smallestUnit: Time.Unit, increment: int = 1, mode: Time.RoundingMode = Time.HalfExpand{}): T
+
+// Time.compare returns -1, 0 or 1 as a is before, at or after b. Instants and ZonedDateTimes
+// compare by instant, so two zoned values at one moment in different zones compare as 0 though they
+// are not ==; the plain types compare by fields. The comparison operators do not apply to time
+// values.
+func Time.compare[T: Time.Point](a: T, b: T): int
+
+// Time.part returns the field of d for unit, as given and not balanced.
+//
+//     Time.part(90m, Time.Hour{})   // 0
+func Time.part(d: Time.Duration, unit: Time.Unit): int
+
+// Time.sign returns -1, 0 or 1 as d is negative, zero or positive.
+func Time.sign(d: Time.Duration): int
+
+// Time.negate returns d with its sign reversed.
+func Time.negate(d: Time.Duration): Time.Duration
+
+// Time.abs returns d with its sign made positive, or d itself when it is zero.
+func Time.abs(d: Time.Duration): Time.Duration
+
+// Time.addDuration returns the sum of a and b, with days as 24 hours, balanced up to the larger of
+// their largest units. It panics if either has years, months or weeks.
+//
+//     Time.addDuration(90m, 30m)                      // PT120M
+//     Time.addDuration(Time.duration(days: 1), 25h)   // P2DT1H
+func Time.addDuration(a: Time.Duration, b: Time.Duration): Time.Duration
+
+// Time.compareDuration returns -1, 0 or 1 as a is shorter than, as long as or longer than b, by
+// signed length, so a negative duration is shorter than any positive one. Years, months and weeks
+// are measured from relativeTo, a week being 7 days, and a day is 24 hours unless relativeTo is a
+// ZonedDateTime, whose days have their daylight-saving hours. It panics if either has years, months
+// or weeks and relativeTo is null.
+//
+//     let month = Time.duration(months: 1)
+//     let feb = Time.plainDate(2026, 2, 1)
+//     Time.compareDuration(month, Time.duration(days: 30), relativeTo: feb)   // -1
+//     Time.compareDuration(Time.negate(2h), 30m)   // -1
+func Time.compareDuration(a: Time.Duration, b: Time.Duration, relativeTo: Time.Dated | null = null): int
+
+// Time.total returns the length of d in unit, with a fraction: PT1H30M in hours is 1.5. Years,
+// months and weeks are measured from relativeTo, a PlainDateTime counting as its date, and a day is
+// 24 hours unless relativeTo is a ZonedDateTime. It panics on years, months or weeks, in d or as
+// unit, when relativeTo is null.
+//
+//     let feb = Time.plainDate(2026, 2, 1)
+//     Time.total(Time.duration(months: 1), Time.Day{}, relativeTo: feb)   // 28.0
+func Time.total(d: Time.Duration, unit: Time.Unit, relativeTo: Time.Dated | null = null): float64
+
+// Time.roundDuration balances d up to largestUnit and rounds it to a multiple of increment of
+// smallestUnit by mode.
+//
+// Balancing leaves no field below largestUnit larger than its next unit, so 90 minutes balanced
+// to hours is 1 hour and 30 minutes. Rounding drops the fields below smallestUnit. largestUnit
+// defaults to the larger of the largest nonzero unit of d and smallestUnit.
+//
+// Years, months and weeks need relativeTo, as in [Time.total].
+//
+// For a time unit, increment follows the rule of [Time.round] for a wall-clock type. For a day or
+// a calendar unit it may be any positive number when largestUnit is smallestUnit.
+//
+// Time.roundDuration panics if neither unit is given, if largestUnit is smaller than
+// smallestUnit, if increment is below 1 or breaks those rules, and on years, months or weeks
+// without relativeTo.
+//
+//     Time.roundDuration(90m, largestUnit: Time.Hour{})      // PT1H30M
+//     Time.roundDuration(1h29m, smallestUnit: Time.Hour{})   // PT1H
+func Time.roundDuration(d: Time.Duration, smallestUnit: Time.Unit | null = null, largestUnit: Time.Unit | null = null, increment: int = 1, mode: Time.RoundingMode = Time.HalfExpand{}, relativeTo: Time.Dated | null = null): Time.Duration
+
+// Net
+//
+// Net holds TCP listeners and connections. A connection is a File.Handle, read and written with the
+// File functions.
+
+// Net.Listener is an opaque listening TCP socket, made by [Net.listen].
+type Net.Listener
+
+// Net.listen listens for TCP connections on addr, written "host:port". A port of 0, as in ":0",
+// takes any free port, which [Net.address] reports, and an empty host listens on every interface.
+// An Err names the address: listen "127.0.0.1:x": unknown port.
+func Net.listen(addr: string): Result[Net.Listener, Error]
+
+// Net.address returns the address l listens on, such as "127.0.0.1:50321".
+func Net.address(l: Net.Listener): string
+
+// Net.accept waits for the next connection on l and returns it as a handle. It is Err when l is
+// closed, or with ctx's reason when ctx is done. Several goroutines may accept on one listener, and
+// each connection goes to one of them.
+func Net.accept(l: Net.Listener, ctx: Context | null = null): Result[File.Handle, Error]
+
+// Net.close closes l, so pending and later [Net.accept] calls are Err. Connections it accepted stay
+// open, and the address is free again. Closing it again does nothing.
+func Net.close(l: Net.Listener): void
+
+// Net.dial opens a TCP connection to addr, written "host:port". The connection is a handle read and
+// written with the File functions. ctx limits the dial only, not the connection. An Err names the
+// address: dial "127.0.0.1:99999": invalid port.
+func Net.dial(addr: string, ctx: Context | null = null): Result[File.Handle, Error]
+
+// Net.peer returns the address of the other end of the connection f, as "ip:port", also once f is
+// closed or through [File.buffered]. It is null for any other handle.
+func Net.peer(f: File.Handle): string | null
+
+// Os
+//
+// Os holds the process: its arguments, environment, standard streams, exit, interrupts, and pipes.
+// [Cmd] runs other programs.
+
+// Os.Pipe is a pair of connected handles, made by [Os.openPipe]: what is written to write is read
+// from read.
+type Os.Pipe = { read: File.Handle, write: File.Handle }
+
+// Os.args returns the arguments after the program path: ant run main.ant a b gives ["a", "b"].
+// Each call returns a new array, which the caller may change without changing the arguments. It is
+// [] in the REPL.
+func Os.args(): Array[string]
+
+// Os.program returns the path of the program's root module as the command was given it, as a
+// shell's $0 is: ./tool.ant when a #! line runs it, tool.ant after ant run tool.ant. It is "" in
+// the REPL.
+func Os.program(): string
+
+// Os.platform returns the host's operating system by Go's name for it, GOOS: "darwin", "linux",
+// "windows", and so on.
+func Os.platform(): string
+
+// Os.arch returns the host's processor architecture by Go's name for it, GOARCH: "arm64",
+// "amd64", and so on.
+func Os.arch(): string
+
+// Os.cpus returns the number of CPUs the program may use at once: the host's logical CPUs, or fewer
+// under a container's CPU limit, and at least 1. $GOMAXPROCS, set to a positive number, is the
+// count instead. It can change while the program runs, as a container's limit can. It is the limit
+// to give [Parallel.map] for CPU-bound work.
+func Os.cpus(): int
+
+// Os.env returns the value of the environment variable name, or null when it is not set; a
+// variable set empty gives "". Names are matched as the host matches them: exactly on Unix, and
+// ignoring case on Windows. An empty name, or one holding =, names no variable and gives null.
+func Os.env(name: string): string | null
+
+// Os.environ returns every environment variable, keyed by name, in the host's order, which is no
+// order to rely on. Each call returns a new map, which the caller may change without changing the
+// environment: a later Os.env, and a child without env, see it as it was.
+func Os.environ(): Map[string, string]
+
+// Os.cwd returns the working directory as an absolute path: the directory the ant command was
+// started in, not the script's. Nothing in Ant changes it. It is Err when the host cannot name it,
+// as when it has been removed.
+func Os.cwd(): Result[string, Error]
+
+// Os.home returns the user's home directory: $HOME on Unix, %USERPROFILE% on Windows.
+func Os.home(): Result[string, Error]
+
+// Os.configDir returns the directory where the user's programs keep their configuration:
+// $XDG_CONFIG_HOME, or $HOME/.config when that is unset or empty, on Unix,
+// $HOME/Library/Application Support on macOS, %AppData% on Windows. The directory need not exist.
+// A program keeps its files under a directory of its own name there, made with [File.mkdir], which
+// makes the root too.
+func Os.configDir(): Result[string, Error]
+
+// Os.cacheDir returns the directory where the user's programs keep what can be made again:
+// $XDG_CACHE_HOME, or $HOME/.cache when that is unset or empty, on Unix, $HOME/Library/Caches on
+// macOS, %LocalAppData% on Windows. The directory need not exist.
+func Os.cacheDir(): Result[string, Error]
+
+// Os.pid returns this process's id.
+func Os.pid(): int
+
+// Os.uid returns the effective user id, 0 for root, or null on Windows and WebAssembly, which have
+// none.
+func Os.uid(): int | null
+
+// Os.gid returns the effective group id, or null on Windows and WebAssembly, which have none.
+func Os.gid(): int | null
+
+// Os.hostname returns the name the host's kernel reports, as hostname prints it, Go's os.Hostname.
+// It is not looked up in DNS, so it may or may not hold a domain. It is Err only when the host
+// cannot report one.
+func Os.hostname(): Result[string, Error]
+
+// Os.exit ends the process at once with status. No deferred block runs, in any goroutine. A Unix
+// parent sees the status modulo 256, so Os.exit(256) reads as success; a portable program exits
+// with 0 to 125.
+func Os.exit(status: int): never
+
+// Os.openPipe returns a pipe, two handles the program closes: what is written to write is read
+// from read. A read waits for data. The reading end is at end of file once every writing end is
+// closed, the copies given to children and the program's own. A write waits while the pipe is
+// full, so the program reads it on another goroutine, or gives it to a child, before writing much.
+// A write once every copy of read is closed is Err with the message "broken pipe", and the program
+// goes on.
+func Os.openPipe(): Result[Os.Pipe, Error]
+
+// Os.which returns the path of the executable in PATH that a [Cmd] naming program starts, or null
+// when PATH holds none. A program with a path separator is returned unchanged when it names an
+// executable file, taken against the working directory, and null otherwise.
+func Os.which(program: string): string | null
+
+// Os.stdin returns the program's standard input, open for reading only. A read takes what is
+// there, which may be more than the line it returns; what it took stays the program's, so a script
+// that hands the rest of its input to a child reads it and gives it as input.
+func Os.stdin(): File.Handle
+
+// Os.interrupt returns a context that is done, with the reason "interrupt", when the process is
+// interrupted by Ctrl-C, SIGINT, or SIGTERM. It is the same context at every call. Once it has been
+// called, the first interrupt no longer ends the run; a second does, as does the first after the
+// program cancels the context itself.
+func Os.interrupt(): Context
+
+// Os.stdout returns the program's standard output, which [print] and [println] write to as well. It
+// is not buffered; File.buffered(Os.stdout()) buffers a program that writes much.
+func Os.stdout(): File.Handle
+
+// Os.stderr returns the program's standard error, which [eprint] and [eprintln] write to as well.
+func Os.stderr(): File.Handle
+
+// Cmd is a program to run, as a value: a Cmd says what to run, and a function of Cmd says how.
+// Nothing runs it through a shell. program is looked up in PATH when it has no path separator, and
+// is taken relative to dir otherwise; the child runs in dir and with env as its whole environment
+// when they are given. A child ended by signal n has the status 128 + n, as a shell reports it.
+//
+//     var head = try Cmd.read(Cmd.new("git", ["rev-parse", "--short", "HEAD"]))
+type Cmd = { program: string, args: Array[string] = [], dir: string | null = null, env: Map[string, string] | null = null }
+
+// Cmd.Pipeline is commands run at once, each one's standard output the next one's standard input,
+// made by [Cmd.pipe]. Every function of Cmd that runs a Cmd runs a pipeline too: the first stage
+// reads its input, the last writes its output, and every stage writes standard error. Its status is
+// that of the rightmost stage that failed, or 0; a stage before the last that SIGPIPE ended does
+// not count, since only a later stage that stopped reading ends it so. A pipeline of no commands
+// panics wherever it is run.
+type Cmd.Pipeline = { cmds: Array[Cmd] }
+
+// Cmd.Output is what [Cmd.capture] collects from a command that ran to its end. status is its
+// status, statuses each stage's own, and stdout and stderr the outputs as text, with bytes that are
+// not valid UTF-8 as U+FFFD. The stages' standard error interleaves as it arrived.
+type Cmd.Output = { status: int, statuses: Array[int], stdout: string, stderr: string }
+
+// Cmd.OutputBytes is what [Cmd.captureBytes] collects: as [Cmd.Output], with standard output as the
+// last stage wrote it.
+type Cmd.OutputBytes = { status: int, statuses: Array[int], stdout: Bytes, stderr: string }
+
+// Cmd.Process is an opaque command started by [Cmd.start], waited for with [Cmd.wait].
+type Cmd.Process
+
+// Cmd.new returns the Cmd of program with args, run in dir and with env when they are given.
+func Cmd.new(program: string, args: Array[string] = [], dir: string | null = null, env: Map[string, string] | null = null): Cmd
+
+// Cmd.pipe returns the pipeline of cmds, in order, holding a copy of the array. It panics when
+// cmds is empty.
+//
+//     var n = try Cmd.read(Cmd.pipe([Cmd.new("ls"), Cmd.new("wc", ["-l"])]))
+func Cmd.pipe(cmds: Array[Cmd]): Cmd.Pipeline
+
+// Cmd.string returns c as a line for a log: the program and its arguments, each quoted as a POSIX
+// shell needs it, and a pipeline's stages joined by " | ". env and dir are left out, so a secret
+// in env never reaches the log. It panics on a pipeline of no commands.
+//
+// A word is left bare when it is not empty and is only ASCII letters, digits and _@%+=:,./-.
+// The program's word is quoted when it has an = too. Any other word is put in single quotes, with
+// each ' in it written '\''. So '' is the empty word, and a line break stays inside the quotes.
+func Cmd.string(c: Cmd | Cmd.Pipeline): string
+
+// Cmd.run runs c in the foreground, with the program's own standard input, output and error, so a
+// pager, an editor or ssh can use the terminal, and returns its status, nonzero included. While it
+// runs the ant command holds back Ctrl-C, which every stage gets and decides on, and passes it on
+// when the last stage dies of it. It is Err when a stage could not be started, and when ctx is
+// done, which kills every stage.
+//
+//     var status = try Cmd.run(Cmd.new("git", ["commit"]))
+func Cmd.run(c: Cmd | Cmd.Pipeline, ctx: Context | null = null): Result[int, Error]
+
+// Cmd.read runs c with input as its standard input, waits for it to exit, and returns its standard
+// output as text without one final newline. A nonzero status is Err with the message
+// "program: exit status n", followed by ": " and standard error when it wrote any; program is that
+// of the stage that set the status, with "(stage i)" after it when another stage runs the same
+// program. Err also means a stage could not be started or ctx was done, which kills every stage.
+//
+//     var head = try Cmd.read(Cmd.new("git", ["rev-parse", "--short", "HEAD"]))
+func Cmd.read(c: Cmd | Cmd.Pipeline, input: string | Bytes = "", ctx: Context | null = null): Result[string, Error]
+
+// Cmd.readBytes is [Cmd.read] that returns standard output as the command wrote it.
+func Cmd.readBytes(c: Cmd | Cmd.Pipeline, input: string | Bytes = "", ctx: Context | null = null): Result[Bytes, Error]
+
+// Cmd.capture runs c with input as its standard input, waits for it to exit, and captures its
+// status and outputs. A nonzero status is Ok; Err means a stage could not be started or run to its
+// end, and when ctx is done every stage is killed and the result is Err with ctx's reason.
+func Cmd.capture(c: Cmd | Cmd.Pipeline, input: string | Bytes = "", ctx: Context | null = null): Result[Cmd.Output, Error]
+
+// Cmd.captureBytes is [Cmd.capture] that keeps standard output as the command wrote it, for a
+// command whose output is binary; standard error stays text.
+func Cmd.captureBytes(c: Cmd | Cmd.Pipeline, input: string | Bytes = "", ctx: Context | null = null): Result[Cmd.OutputBytes, Error]
+
+// Cmd.start starts c in the background, every stage in one process group of its own, and returns
+// once it is running. Its standard streams are the handles given, null being the null device;
+// standard input is the null device and the outputs are the program's unless given. A terminal as
+// stdin is Err. Every handle stays the program's, which closes its copy of a pipe end it gave
+// away. When ctx is done every stage is killed, as when the run is cancelled; a command still
+// running when the script ends is left running.
+func Cmd.start(
+  c: Cmd | Cmd.Pipeline, stdin: File.Handle | null = null, stdout: File.Handle | null = Os.stdout(),
+  stderr: File.Handle | null = Os.stderr(), ctx: Context | null = null,
+): Result[Cmd.Process, Error]
+
+// Cmd.wait waits until every stage of p has exited and returns its status. Every call gets the
+// same outcome. It is Err when ctx is done first, and p goes on; and when the context given to
+// [Cmd.start] killed p, with that context's reason.
+func Cmd.wait(p: Cmd.Process, ctx: Context | null = null): Result[int, Error]
+
+// Cmd.kill sends the signal named, "SIGTERM", "SIGKILL", "SIGINT", "SIGHUP", "SIGQUIT", "SIGUSR1"
+// or "SIGUSR2", to p's process group, and does not wait. It is Ok when p has exited already, and
+// Err for a name the host does not have.
+func Cmd.kill(p: Cmd.Process, signal: string = "SIGTERM"): Result[void, Error]
+
+// Cmd.stop ends p: SIGTERM, then SIGKILL when it is still running after grace, or SIGKILL alone
+// when grace is zero or negative, and returns its status as [Cmd.wait] does. It panics when grace
+// has years, months or weeks.
+func Cmd.stop(p: Cmd.Process, grace: Time.Duration = 5s): Result[int, Error]
+
+// Cmd.pid returns the process id p's last stage started with, the same after it exits; once it has
+// been reaped the system may give that id to another process, so a program does not signal it by
+// id.
+func Cmd.pid(p: Cmd.Process): int
+
+// Json
+//
+// Json converts between JSON text and values. [Json.decode] reads text into a type the program
+// names and [Json.encode] writes a value so that Json.decode reads it back; [Json.parse] reads any
+// JSON into a [Json.Value] tree, and [Json.stringify] writes a value with no type named.
+
+// Json.Value is a JSON value: null, a boolean, a number, a string, an array, or an object. Every
+// number is a float64; [Math.toInt] converts one to an int when it is whole and in range, and
+// [Json.decode] at a type with an int field reads the integer exactly.
+type Json.Value = null | bool | float64 | string | Array[Json.Value] | Map[string, Json.Value]
+
+// Json.Raw is a JSON value kept as its text. [Json.decode] checks that the text it reads into a
+// Json.Raw is JSON and keeps it as written, for the program to decode at a type once another part
+// of the text has said which. [Json.encode] and [Json.stringify] write its tokens as spelled.
+//
+//     Json.decode("{\"data\": [1, 2]}", type(Map[string, Json.Raw]))  // Ok{ value: Map{ "data": Json.Raw("[1, 2]") } }
+type Json.Raw = string
+
+// Json.parse parses text as one JSON value, as Json.decode(text, type(Json.Value)) does. It is
+// Err when text is not valid JSON, repeats a name in an object, escapes a surrogate outside a
+// pair, nests arrays and objects deeper than 10000 (1000 on WebAssembly), or holds a number too
+// large for a float64.
+//
+//     Json.parse("{\"a\": [1, 2.5]}")   // Ok{ value: Map{ "a": [1.0, 2.5] } }
+func Json.parse(text: string): Result[Json.Value, Error]
+
+// Json.decode reads JSON text into a value of the type t names, so
+// Json.decode(text, type(Config)) reads a Config. The result is Ok of the value, or Err when text
+// is not JSON or does not fit the type.
+//
+// A record is read from an object: each member of the object fills the field it names. A field
+// the object leaves out takes its default, and a field with no default must be there. A member
+// that names no field is skipped, or is an Err when rejectUnknown is true.
+//
+// Nothing is converted to make the text fit: "80" is not an int, and null fits only a type that
+// allows it, such as int | null. An integer type takes a number written with no fraction and no
+// exponent, and keeps every digit.
+//
+// A union is read by the kind of the JSON value: int | string reads a number as the int and a
+// string as the string. In a union of two or more records the text names the record:
+// {"Circle": {"radius": 1}} is a Circle, and "Empty" is a record with no fields. That is the form
+// [Json.encode] writes.
+//
+// When the text does not fit, the Err names the path of the value, what the type wants, what the
+// text has, and the line and column, as in
+// "$.servers[0].port: want int, got 80.5 at line 1, column 23".
+//
+// Json.decode panics, whatever the text, on a type with no JSON form: Bytes, Html, void, a
+// function type, an anonymous record type, a sync or Reflect type, a map keyed by anything but a
+// string, and a union in which two members read one kind of JSON value, such as UserId | string.
+//
+//     Json.decode("[1, 2]", type(Array[int]))   // Ok{ value: [1, 2] }
+//     Json.decode("[1.5]", type(Array[int]))    // Err{ error: Error{ message: "$[0]: want int, got 1.5 at line 1, column 2", kind: null } }
+func Json.decode[T](text: string, t: Reflect.Type[T], rejectUnknown: bool = false): Result[T, Error]
+
+// Json.encode returns the JSON text of value as t describes it, which [Json.decode] at t reads
+// back. It writes what [Json.stringify] writes, except that a record in a union of two or more
+// records is written with its name, as {"Circle":{"radius":1.0}}, or as "Empty" when it has no
+// fields. The type comes first so that it fixes T before value is checked against it. indent is
+// as for Json.stringify.
+//
+// It panics where Json.decode does on t, and where Json.stringify does on value.
+//
+//     Json.encode(type(Array[int | null]), [1, null])   // "[1,null]"
+func Json.encode[T](t: Reflect.Type[T], value: T, indent: string = ""): string
+
+// Json.stringify returns the JSON text of value. A record becomes an object without its tag, a
+// set an array, and a time value a string. A [Json.Raw] is written as its tokens. Text that
+// [Json.decode] is to read back is written with [Json.encode].
+//
+// A map becomes an object, so a map key must be a string or a named primitive over one, which is
+// written without its tag. Any other key panics, and so do two keys that give one property name.
+//
+// With an empty indent the text is one line. Otherwise each member of an array or object is on a
+// line of its own, indented by indent once per level, and ": " follows a property name. An empty
+// array or object stays [] or {}, and the text ends without a newline.
+//
+// Json.stringify panics on a value with no JSON form: NaN and the infinities, Bytes, a function,
+// void, a type, or a reference such as a channel or a Random. A program writes Bytes with
+// [Encoding.toBase64] instead. It panics with "cyclic value" on a value that contains itself, and
+// on an indent that is not all spaces and tabs.
+//
+//     Json.stringify(Map{ "a": [1, 2] })               // "{\"a\":[1,2]}"
+//     Json.stringify(Map{ "a": [1] }, indent: "  ")    // "{\n  \"a\": [\n    1\n  ]\n}"
+func Json.stringify[T](value: T, indent: string = ""): string
+
+// Csv
+//
+// Csv converts between CSV text, as RFC 4180 describes it, and rows of fields.
+
+// Csv.parse parses text as RFC 4180 CSV with sep between fields. Each row keeps as many fields as
+// written, nothing is trimmed, and empty lines are dropped; it is Err, naming the line, on a quote
+// inside an unquoted field or a quoted field that never closes. It panics if sep is not one code
+// point other than ", \r, \n, U+0000, and U+FFFD.
+//
+//     Csv.parse("a,\"b,c\"\n1,2\n")   // Ok{ value: [["a", "b,c"], ["1", "2"]] }
+func Csv.parse(text: string, sep: string = ","): Result[Array[Array[string]], Error]
+
+// Csv.stringify writes rows as CSV with sep between fields, a line per row ending in \n. A field is
+// quoted when it holds sep, a quote, or a line break, or begins with white space, and a row of one
+// empty field is written "". It panics if sep is not a separator [Csv.parse] accepts.
+//
+//     Csv.stringify([["a", "b,c"], ["1", "2"]])   // "a,\"b,c\"\n1,2\n"
+func Csv.stringify(rows: Array[Array[string]], sep: string = ","): string
+
+// Encoding
+//
+// Encoding converts bytes to and from text in base64 and hex.
+
+// Encoding.toBase64 encodes bytes as padded base64 in the standard alphabet, with + and /, or when
+// url is true in the URL-safe one, with - and _.
+//
+//     Encoding.toBase64(String.toBytes("hi?"))              // "aGk/"
+//     Encoding.toBase64(String.toBytes("hi?"), url: true)   // "aGk_"
+func Encoding.toBase64(bytes: Bytes, url: bool = false): string
+
+// Encoding.fromBase64 decodes s as base64 in the alphabet url names, with the padding present or
+// absent. It ignores \r and \n, and is Err on any other character outside the alphabet or on a
+// length no encoding produces.
+func Encoding.fromBase64(s: string, url: bool = false): Result[Bytes, Error]
+
+// Encoding.toHex encodes bytes as two lower-case hex digits per byte.
+//
+//     Encoding.toHex(String.toBytes("hi"))   // "6869"
+func Encoding.toHex(bytes: Bytes): string
+
+// Encoding.fromHex decodes s, hex digits of either case, into bytes. It is Err on an odd length or
+// a character that is not a hex digit.
+//
+//     Encoding.fromHex("6869")   // Ok{ value: Bytes(68 69) }
+func Encoding.fromHex(s: string): Result[Bytes, Error]
+
+// Url
+//
+// Url divides URLs into parts and escapes and parses query strings.
+
+// Url.Parts is a URL reference divided as RFC 3986 does, with each absent part "". scheme is in
+// lower case without its colon, opaque is what follows "scheme:" when that does not start with /,
+// as in a mailto: address, and user is the userinfo as written. path and fragment are decoded, but
+// path keeps %2F and %25 as written, while query is the raw text after the ?, for [Url.parseQuery].
+type Url.Parts = { scheme: string, opaque: string, user: string, host: string, port: string, path: string, query: string, fragment: string }
+
+// Url.parse divides s, an absolute or a relative reference, into its parts. It is Err on a
+// malformed reference, such as a bad %XX, escapes in the path or fragment that are not UTF-8, or a
+// space in the host.
+func Url.parse(s: string): Result[Url.Parts, Error]
+
+// Url.stringify returns the reference parts make, escaping what needs it in every part but query
+// and opaque, which are written as they are, so a program changes a URL by parsing it, replacing a
+// field, and stringifying it. It writes // before an empty authority only for http, https, ws, wss,
+// ftp and file, or when path starts with //, so x:///a comes back as x:/a, the same reference.
+func Url.stringify(parts: Url.Parts): string
+
+// Url.escape escapes s for use as one query key or value: every character but the unreserved ones
+// becomes %XX, in upper-case hex digits, and a space becomes +.
+//
+//     Url.escape("a b&c")   // "a+b%26c"
+func Url.escape(s: string): string
+
+// Url.unescape reverses [Url.escape], reading %XX in either case and + as a space, and keeping
+// every other character as it is. It is Err on a bad %XX or on escapes that decode to bytes that
+// are not UTF-8.
+//
+//     Url.unescape("a+b%26c")   // Ok{ value: "a b&c" }
+func Url.unescape(s: string): Result[string, Error]
+
+// Url.parseQuery parses query, k=v pairs joined by &, decoding each key and value as [Url.unescape]
+// does. Keys are in order of first appearance, each with its values in order, and a key without =
+// has the value "". A pair splits at its first =, and an empty pair is skipped. It is Err where
+// [Url.unescape] is.
+//
+//     Url.parseQuery("tag=a&tag=b&q")   // Ok{ value: Map{ "tag": ["a", "b"], "q": [""] } }
+func Url.parseQuery(query: string): Result[Map[string, Array[string]], Error]
+
+// Url.stringifyQuery writes params as k=v pairs joined by &, in the map's order, each key and value
+// escaped as [Url.escape] does. A key with no values writes nothing, so it round-trips with
+// [Url.parseQuery] for maps whose keys each have a value.
+//
+//     Url.stringifyQuery(Map{ "q": ["a b"], "tag": ["x", "y"] })   // "q=a+b&tag=x&tag=y"
+func Url.stringifyQuery(params: Map[string, Array[string]]): string
+
+// Crypto
+//
+// Crypto holds cryptographic hashes, HMACs, a constant-time comparison, and secure randomness.
+
+// Crypto.sha256 returns the 32-byte SHA-256 digest of bytes.
+//
+//     Crypto.sha256(String.toBytes("abc")) | Encoding.toHex()
+//     // "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+func Crypto.sha256(bytes: Bytes): Bytes
+
+// Crypto.sha512 returns the 64-byte SHA-512 digest of bytes.
+func Crypto.sha512(bytes: Bytes): Bytes
+
+// Crypto.sha1 returns the 20-byte SHA-1 digest of bytes. SHA-1 is broken against collisions and is
+// here for the formats that still use it, as git and TOTP do.
+func Crypto.sha1(bytes: Bytes): Bytes
+
+// Crypto.md5 returns the 16-byte MD5 digest of bytes. MD5 is broken against collisions and is here
+// for the formats that still use it.
+func Crypto.md5(bytes: Bytes): Bytes
+
+// Crypto.hmacSha1 returns the 20-byte HMAC-SHA-1 of message under key.
+func Crypto.hmacSha1(key: Bytes, message: Bytes): Bytes
+
+// Crypto.hmacSha256 returns the 32-byte HMAC-SHA-256 of message under key. Compare it with a
+// received signature using [Crypto.equal].
+func Crypto.hmacSha256(key: Bytes, message: Bytes): Bytes
+
+// Crypto.hmacSha512 returns the 64-byte HMAC-SHA-512 of message under key.
+func Crypto.hmacSha512(key: Bytes, message: Bytes): Bytes
+
+// Crypto.equal reports whether a and b hold the same bytes, in time that depends on their lengths
+// and not on their contents. It is for checking a received signature against a computed one;
+// sequences of different lengths are unequal.
+func Crypto.equal(a: Bytes, b: Bytes): bool
+
+// Crypto.randomBytes returns n bytes from the operating system's secure source of randomness. It
+// panics if n < 0 or n is above 2^31 - 1.
+func Crypto.randomBytes(n: int): Bytes
+
+// Crypto.uuid returns a random version 4 UUID, in lower case with hyphens.
+func Crypto.uuid(): string

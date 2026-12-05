@@ -1,8 +1,9 @@
 module github.com/ep0ll/lumet
 
-go 1.26.8
+go 1.27
 
 require (
+	ant-lang.org v0.6.0
 	github.com/containerd/containerd/v2 v2.4.2
 	github.com/containerd/errdefs v1.0.0
 	github.com/containerd/platforms v1.0.0-rc.5

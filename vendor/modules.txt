@@ -1,3 +1,31 @@
+# ant-lang.org v0.6.0
+## explicit; go 1.27
+ant-lang.org
+ant-lang.org/ast
+ant-lang.org/internal/check
+ant-lang.org/internal/codes
+ant-lang.org/internal/diag
+ant-lang.org/internal/format
+ant-lang.org/internal/frame
+ant-lang.org/internal/grapheme
+ant-lang.org/internal/highlight
+ant-lang.org/internal/interp
+ant-lang.org/internal/lexer
+ant-lang.org/internal/lib
+ant-lang.org/internal/loader
+ant-lang.org/internal/lsp
+ant-lang.org/internal/lsp/htmldata
+ant-lang.org/internal/near
+ant-lang.org/internal/pkg
+ant-lang.org/internal/pkg/project
+ant-lang.org/internal/pkg/store
+ant-lang.org/internal/prelude
+ant-lang.org/internal/resolve
+ant-lang.org/internal/temporal
+ant-lang.org/internal/token
+ant-lang.org/internal/types
+ant-lang.org/parser
+ant-lang.org/value
 # github.com/cespare/xxhash/v2 v2.3.0
 ## explicit; go 1.11
 github.com/cespare/xxhash/v2
@@ -286,6 +314,8 @@ golang.org/x/crypto/ssh
 golang.org/x/crypto/ssh/internal/bcrypt_pbkdf
 # golang.org/x/mod v0.42.0
 ## explicit; go 1.26.0
+golang.org/x/mod/internal/lazyregexp
+golang.org/x/mod/module
 golang.org/x/mod/semver
 # golang.org/x/net v0.62.0
 ## explicit; go 1.26.0
@@ -309,10 +339,17 @@ golang.org/x/sys/windows
 golang.org/x/sys/windows/registry
 # golang.org/x/text v0.43.0
 ## explicit; go 1.26.0
+golang.org/x/text/cases
+golang.org/x/text/internal
+golang.org/x/text/internal/language
+golang.org/x/text/internal/language/compact
+golang.org/x/text/internal/tag
+golang.org/x/text/language
 golang.org/x/text/secure/bidirule
 golang.org/x/text/transform
 golang.org/x/text/unicode/bidi
 golang.org/x/text/unicode/norm
+golang.org/x/text/width
 # golang.org/x/tools v0.51.0
 ## explicit; go 1.26.0
 golang.org/x/tools/go/ast/edge
