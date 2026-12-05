@@ -51,7 +51,6 @@ func GenerateTree(opts GeneratorOptions) ([]string, error) {
 		}
 
 		destPkg := pkg.Name
-		outFile := filepath.Join(destDir, destPkg+".go")
 		cmdLine := opts.CommandLine
 		if cmdLine == "" {
 			cmdLine = "starlarkgen " + pkg.PkgPath
@@ -65,14 +64,38 @@ func GenerateTree(opts GeneratorOptions) ([]string, error) {
 			Exclude:     opts.Exclude,
 		}
 
-		var buf bytes.Buffer
-		if err := ext.ExtractPackage(pkg, &buf); err != nil {
-			return nil, fmt.Errorf("extract %s: %w", pkg.PkgPath, err)
+		var modBuf bytes.Buffer
+		if err := ext.ExtractModuleFile(pkg.Types, &modBuf); err != nil {
+			return nil, fmt.Errorf("extract module %s: %w", pkg.PkgPath, err)
 		}
-		if err := os.WriteFile(outFile, buf.Bytes(), 0o644); err != nil {
-			return nil, fmt.Errorf("write %s: %w", outFile, err)
+		modFile := filepath.Join(destDir, "module.go")
+		if err := os.WriteFile(modFile, modBuf.Bytes(), 0o644); err != nil {
+			return nil, fmt.Errorf("write %s: %w", modFile, err)
 		}
-		generated = append(generated, outFile)
+		generated = append(generated, modFile)
+
+		for i, file := range pkg.Syntax {
+			baseName := filepath.Base(pkg.CompiledGoFiles[i])
+			outFile := filepath.Join(destDir, baseName)
+			var buf bytes.Buffer
+			if err := ext.ExtractFile(pkg, file, &buf); err != nil {
+				return nil, fmt.Errorf("extract %s (%s): %w", pkg.PkgPath, baseName, err)
+			}
+			if err := os.WriteFile(outFile, buf.Bytes(), 0o644); err != nil {
+				return nil, fmt.Errorf("write %s: %w", outFile, err)
+			}
+			generated = append(generated, outFile)
+		}
+
+		var initBuf bytes.Buffer
+		if err := ext.ExtractInitFile(pkg.Types, &initBuf); err != nil {
+			return nil, fmt.Errorf("extract init %s: %w", pkg.PkgPath, err)
+		}
+		initFile := filepath.Join(destDir, "zz_init.go")
+		if err := os.WriteFile(initFile, initBuf.Bytes(), 0o644); err != nil {
+			return nil, fmt.Errorf("write %s: %w", initFile, err)
+		}
+		generated = append(generated, initFile)
 	}
 
 	return generated, nil

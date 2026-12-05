@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"cmp"
 	"fmt"
+	"go/ast"
 	"go/constant"
 	"go/format"
 	"go/types"
@@ -36,11 +37,20 @@ func (e *Extractor) ExtractPackage(pkg *packages.Package, w io.Writer) error {
 
 // ExtractTypesPackage generates Starlark-Go bindings for a *types.Package and writes to w.
 func (e *Extractor) ExtractTypesPackage(tp *types.Package, w io.Writer) error {
-	model, err := e.buildModel(tp)
+	sc := tp.Scope()
+	names := slices.Clone(sc.Names())
+	slices.Sort(names)
+	objs := make([]types.Object, 0, len(names))
+	for _, name := range names {
+		if obj := sc.Lookup(name); obj != nil {
+			objs = append(objs, obj)
+		}
+	}
+	model, err := e.buildModel(tp, objs, true)
 	if err != nil {
 		return err
 	}
-	src, err := renderTemplate(model)
+	src, err := renderTemplate(packageTemplate, model)
 	if err != nil {
 		return err
 	}
@@ -48,7 +58,105 @@ func (e *Extractor) ExtractTypesPackage(tp *types.Package, w io.Writer) error {
 	return err
 }
 
-func (e *Extractor) buildModel(tp *types.Package) (*PackageModel, error) {
+// ExtractFile generates Starlark-Go bindings for a single AST file in pkg.
+func (e *Extractor) ExtractFile(pkg *packages.Package, file *ast.File, w io.Writer) error {
+	if pkg == nil || pkg.Types == nil || pkg.TypesInfo == nil {
+		return fmt.Errorf("package has no type information")
+	}
+	objs := collectFileObjects(pkg.TypesInfo, file)
+	model, err := e.buildModel(pkg.Types, objs, false)
+	if err != nil {
+		return err
+	}
+	src, err := renderTemplate(fileTemplate, model)
+	if err != nil {
+		return err
+	}
+	_, err = w.Write(src)
+	return err
+}
+
+// ExtractModuleFile generates the shared Module declaration file for a multi-file package.
+func (e *Extractor) ExtractModuleFile(tp *types.Package, w io.Writer) error {
+	dest := e.Dest
+	if dest == "" {
+		dest = tp.Name()
+	}
+	modName := e.ModuleName
+	if modName == "" {
+		modName = starlarkrt.StarlarkName(tp.Name())
+	}
+	cmdLine := e.CommandLine
+	if cmdLine == "" {
+		cmdLine = "starlarkgen " + tp.Path()
+	}
+	model := &PackageModel{
+		CommandLine:   cmdLine,
+		DestPkg:       dest,
+		ModuleName:    modName,
+		SrcImportPath: tp.Path(),
+	}
+	src, err := renderTemplate(moduleTemplate, model)
+	if err != nil {
+		return err
+	}
+	_, err = w.Write(src)
+	return err
+}
+
+// ExtractInitFile generates the post-registration init file for a multi-file package.
+func (e *Extractor) ExtractInitFile(tp *types.Package, w io.Writer) error {
+	dest := e.Dest
+	if dest == "" {
+		dest = tp.Name()
+	}
+	cmdLine := e.CommandLine
+	if cmdLine == "" {
+		cmdLine = "starlarkgen " + tp.Path()
+	}
+	model := &PackageModel{
+		CommandLine: cmdLine,
+		DestPkg:     dest,
+	}
+	src, err := renderTemplate(initTemplate, model)
+	if err != nil {
+		return err
+	}
+	_, err = w.Write(src)
+	return err
+}
+
+func collectFileObjects(info *types.Info, file *ast.File) []types.Object {
+	var objs []types.Object
+	for _, decl := range file.Decls {
+		switch d := decl.(type) {
+		case *ast.FuncDecl:
+			if d.Recv == nil && d.Name != nil {
+				if obj := info.Defs[d.Name]; obj != nil {
+					objs = append(objs, obj)
+				}
+			}
+		case *ast.GenDecl:
+			for _, spec := range d.Specs {
+				switch s := spec.(type) {
+				case *ast.ValueSpec:
+					for _, ident := range s.Names {
+						if obj := info.Defs[ident]; obj != nil {
+							objs = append(objs, obj)
+						}
+					}
+				case *ast.TypeSpec:
+					if obj := info.Defs[s.Name]; obj != nil {
+						objs = append(objs, obj)
+					}
+				}
+			}
+		}
+	}
+	return objs
+}
+
+func (e *Extractor) buildModel(tp *types.Package, objs []types.Object, singleFile bool) (*PackageModel, error) {
 	dest := e.Dest
 	if dest == "" {
 		dest = tp.Name()
@@ -74,15 +182,11 @@ func (e *Extractor) buildModel(tp *types.Package) (*PackageModel, error) {
 	needContext := false
 	needSyntax := false
 
-	sc := tp.Scope()
-	names := slices.Clone(sc.Names())
-	slices.Sort(names)
-
-	for _, name := range names {
-		obj := sc.Lookup(name)
+	for _, obj := range objs {
 		if obj == nil || !obj.Exported() {
 			continue
 		}
+		name := obj.Name()
 		ok, err := e.shouldInclude(name)
 		if err != nil {
 			return nil, err
@@ -191,17 +295,23 @@ func (e *Extractor) buildModel(tp *types.Package) (*PackageModel, error) {
 		extra = append(extra, "go.starlark.net/syntax")
 	}
 	// Ensure context and syntax are only listed in Imports when actually referenced.
-	model.Imports = filterUsedImports(im.specs(extra...), needContext, needSyntax)
+	hasDecls := len(model.Consts)+len(model.Vars)+len(model.Funcs)+len(model.UnexportedSigFuncs)+
+		len(model.Structs)+len(model.DefinedTypes)+len(model.Interfaces)+len(model.Aliases) > 0
+	if hasDecls {
+		model.Imports = filterUsedImports(im.specs(extra...), needContext, needSyntax, singleFile)
+	}
 	return model, nil
 }
 
-func filterUsedImports(specs []ImportSpec, needContext, needSyntax bool) []ImportSpec {
+func filterUsedImports(specs []ImportSpec, needContext, needSyntax, singleFile bool) []ImportSpec {
 	return slices.DeleteFunc(specs, func(s ImportSpec) bool {
 		switch s.Path {
 		case "context":
 			return !needContext
 		case "go.starlark.net/syntax":
 			return !needSyntax
+		case "go.starlark.net/starlarkstruct":
+			return !singleFile
 		default:
 			return false
 		}
@@ -627,9 +737,12 @@ func hasUnexportedType(t types.Type, curPkg *types.Package) bool {
 	}
 }
 
-func renderTemplate(model *PackageModel) ([]byte, error) {
-	tmpl, err := template.New("starlarkgen").Funcs(templateFuncs).Parse(packageTemplate)
+func renderTemplate(tmplText string, model *PackageModel) ([]byte, error) {
+	tmpl, err := template.New("starlarkgen").Funcs(templateFuncs).Parse(declsTemplate)
 	if err != nil {
+		return nil, fmt.Errorf("parse decls template: %w", err)
+	}
+	if _, err := tmpl.Parse(tmplText); err != nil {
 		return nil, fmt.Errorf("parse template: %w", err)
 	}
 	var buf bytes.Buffer

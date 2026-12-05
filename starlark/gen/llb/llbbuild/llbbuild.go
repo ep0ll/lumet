@@ -10,15 +10,8 @@ import (
 	"github.com/moby/buildkit/util/apicaps"
 	"github.com/opencontainers/image-spec/specs-go/v1"
 	"go.starlark.net/starlark"
-	"go.starlark.net/starlarkstruct"
 	"go.starlark.net/syntax"
 )
-
-// Module exposes the github.com/moby/buildkit/client/llb/llbbuild package symbols to Starlark.
-var Module = &starlarkstruct.Module{
-	Name:    "llbbuild",
-	Members: starlark.StringDict{},
-}
 
 func init() {
 	starlarkrt.RegisterStruct[targetpkg.BuildInfo](func(v *targetpkg.BuildInfo) starlark.Value {
@@ -28,15 +21,11 @@ func init() {
 		return newWrap_BuildOption(v)
 	})
 
-	// Constants
-
-	// Variables
-
 	// Functions
 	Module.Members["build"] = starlark.NewBuiltin("build", fn_Build)
 	Module.Members["new_build_op"] = starlark.NewBuiltin("new_build_op", fn_NewBuildOp)
-	Module.Members["with_constraints"] = starlark.NewBuiltin("with_constraints", fn_WithConstraints)
 	Module.Members["with_filename"] = starlark.NewBuiltin("with_filename", fn_WithFilename)
+	Module.Members["with_constraints"] = starlark.NewBuiltin("with_constraints", fn_WithConstraints)
 
 	// Struct constructors
 	Module.Members["build_info"] = starlark.NewBuiltin("build_info", ctor_BuildInfo)
@@ -48,8 +37,6 @@ func init() {
 
 	// Type aliases
 }
-
-// Package-level functions
 
 func fn_Build(thread *starlark.Thread, b *starlark.Builtin, args starlark.Tuple, kwargs []starlark.Tuple) (starlark.Value, error) {
 	var err error
@@ -99,24 +86,6 @@ func fn_NewBuildOp(thread *starlark.Thread, b *starlark.Builtin, args starlark.T
 	return starlarkrt.FromGo(r0), nil
 }
 
-func fn_WithConstraints(thread *starlark.Thread, b *starlark.Builtin, args starlark.Tuple, kwargs []starlark.Tuple) (starlark.Value, error) {
-	var err error
-	var (
-		v0 starlark.Value
-	)
-	if err = starlark.UnpackArgs(b.Name(), args, kwargs,
-		"co", &v0,
-	); err != nil {
-		return nil, err
-	}
-	p0, err := starlarkrt.UnpackAs[llb.ConstraintsOpt](thread, v0)
-	if err != nil {
-		return nil, fmt.Errorf("%s: parameter co: %w", b.Name(), err)
-	}
-	r0 := targetpkg.WithConstraints(p0)
-	return starlarkrt.FromGo(r0), nil
-}
-
 func fn_WithFilename(thread *starlark.Thread, b *starlark.Builtin, args starlark.Tuple, kwargs []starlark.Tuple) (starlark.Value, error) {
 	var err error
 	var (
@@ -132,6 +101,24 @@ func fn_WithFilename(thread *starlark.Thread, b *starlark.Builtin, args starlark
 		return nil, fmt.Errorf("%s: parameter fn: %w", b.Name(), err)
 	}
 	r0 := targetpkg.WithFilename(p0)
+	return starlarkrt.FromGo(r0), nil
+}
+
+func fn_WithConstraints(thread *starlark.Thread, b *starlark.Builtin, args starlark.Tuple, kwargs []starlark.Tuple) (starlark.Value, error) {
+	var err error
+	var (
+		v0 starlark.Value
+	)
+	if err = starlark.UnpackArgs(b.Name(), args, kwargs,
+		"co", &v0,
+	); err != nil {
+		return nil, err
+	}
+	p0, err := starlarkrt.UnpackAs[llb.ConstraintsOpt](thread, v0)
+	if err != nil {
+		return nil, fmt.Errorf("%s: parameter co: %w", b.Name(), err)
+	}
+	r0 := targetpkg.WithConstraints(p0)
 	return starlarkrt.FromGo(r0), nil
 }
 

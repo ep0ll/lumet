@@ -1,7 +1,7 @@
 BUILDKIT_DIR ?= ../buildkit
 LLB_PKG ?= ./client/llb/...
 LLB_BASE ?= github.com/moby/buildkit/client/llb
-LLB_OUT ?= ./llb
+LLB_OUT ?= ./starlark/gen/llb
 
 .PHONY: all build test generate generate-llb tidy vendor clean
 
@@ -16,7 +16,7 @@ build:
 	go build ./...
 
 test:
-	go test -v ./starlarkrt/... ./starlarkgen/... ./llb/...
+	go test -v ./starlarkrt/... ./starlarkgen/... ./starlark/gen/llb/...
 
 tidy:
 	go mod tidy

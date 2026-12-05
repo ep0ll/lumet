@@ -8,29 +8,20 @@ import (
 	targetpkg "github.com/moby/buildkit/client/llb/imagemetaresolver"
 	"github.com/opencontainers/image-spec/specs-go/v1"
 	"go.starlark.net/starlark"
-	"go.starlark.net/starlarkstruct"
 )
-
-// Module exposes the github.com/moby/buildkit/client/llb/imagemetaresolver package symbols to Starlark.
-var Module = &starlarkstruct.Module{
-	Name:    "imagemetaresolver",
-	Members: starlark.StringDict{},
-}
 
 func init() {
 	starlarkrt.RegisterValue[targetpkg.ImageMetaResolverOpt](func(v targetpkg.ImageMetaResolverOpt) starlark.Value {
 		return newWrap_ImageMetaResolverOpt(v)
 	})
-
-	// Constants
-
-	// Variables
-	Module.Members["with_default"] = starlarkrt.FromGo(targetpkg.WithDefault)
+	postInits = append(postInits, func() {
+		Module.Members["with_default"] = starlarkrt.FromGo(targetpkg.WithDefault)
+	})
 
 	// Functions
-	Module.Members["default"] = starlark.NewBuiltin("default", fn_Default)
-	Module.Members["new"] = starlark.NewBuiltin("new", fn_New)
 	Module.Members["with_default_platform"] = starlark.NewBuiltin("with_default_platform", fn_WithDefaultPlatform)
+	Module.Members["new"] = starlark.NewBuiltin("new", fn_New)
+	Module.Members["default"] = starlark.NewBuiltin("default", fn_Default)
 
 	// Struct constructors
 
@@ -42,14 +33,21 @@ func init() {
 	// Type aliases
 }
 
-// Package-level functions
-
-func fn_Default(thread *starlark.Thread, b *starlark.Builtin, args starlark.Tuple, kwargs []starlark.Tuple) (starlark.Value, error) {
+func fn_WithDefaultPlatform(thread *starlark.Thread, b *starlark.Builtin, args starlark.Tuple, kwargs []starlark.Tuple) (starlark.Value, error) {
 	var err error
-	if err = starlark.UnpackPositionalArgs(b.Name(), args, kwargs, 0); err != nil {
+	var (
+		v0 starlark.Value
+	)
+	if err = starlark.UnpackArgs(b.Name(), args, kwargs,
+		"p", &v0,
+	); err != nil {
 		return nil, err
 	}
-	r0 := targetpkg.Default()
+	p0, err := starlarkrt.UnpackAs[*v1.Platform](thread, v0)
+	if err != nil {
+		return nil, fmt.Errorf("%s: parameter p: %w", b.Name(), err)
+	}
+	r0 := targetpkg.WithDefaultPlatform(p0)
 	return starlarkrt.FromGo(r0), nil
 }
 
@@ -72,21 +70,12 @@ func fn_New(thread *starlark.Thread, b *starlark.Builtin, args starlark.Tuple, k
 	return starlarkrt.FromGo(r0), nil
 }
 
-func fn_WithDefaultPlatform(thread *starlark.Thread, b *starlark.Builtin, args starlark.Tuple, kwargs []starlark.Tuple) (starlark.Value, error) {
+func fn_Default(thread *starlark.Thread, b *starlark.Builtin, args starlark.Tuple, kwargs []starlark.Tuple) (starlark.Value, error) {
 	var err error
-	var (
-		v0 starlark.Value
-	)
-	if err = starlark.UnpackArgs(b.Name(), args, kwargs,
-		"p", &v0,
-	); err != nil {
+	if err = starlark.UnpackPositionalArgs(b.Name(), args, kwargs, 0); err != nil {
 		return nil, err
 	}
-	p0, err := starlarkrt.UnpackAs[*v1.Platform](thread, v0)
-	if err != nil {
-		return nil, fmt.Errorf("%s: parameter p: %w", b.Name(), err)
-	}
-	r0 := targetpkg.WithDefaultPlatform(p0)
+	r0 := targetpkg.Default()
 	return starlarkrt.FromGo(r0), nil
 }
 
