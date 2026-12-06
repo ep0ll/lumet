@@ -124,10 +124,12 @@ func applyFrom(ctx context.Context, s *State, baseName string, opts from.Options
 	}
 
 	// 5. Default: construct llb.Image directly.
+	rawCmd := fmt.Sprintf("FROM %s", baseName)
 	imgOpts := []llb.ImageOption{
+		dfCmd(rawCmd),
 		llb.Platform(platform),
 		opts.ResolveMode,
-		llb.WithCustomName(s.prefixCommand(fmt.Sprintf("FROM %s", baseName))),
+		llb.WithCustomName(s.prefixCommand(rawCmd)),
 	}
 	imgOpts = append(imgOpts, opts.ImageOpts...)
 	s.LLB = llb.Image(baseName, imgOpts...)
@@ -163,13 +165,16 @@ func inheritStage(s *State, base *State, opts from.Options) {
 }
 
 func initFromBaseImage(s *State, opts from.Options) error {
-	// Ensure PATH is populated when the base image didn't define one.
-	if len(s.Image.Config.Env) == 0 {
-		s.Image.Config.Env = []string{"PATH=" + system.DefaultPathEnv(s.Platform.OS)}
+	// Ensure PATH is populated when the base image didn't define one (except Windows).
+	if _, ok := shell.EnvsFromSlice(s.Image.Config.Env).Get("PATH"); !ok && s.Platform.OS != "windows" {
+		s.Image.Config.Env = append(s.Image.Config.Env, "PATH="+system.DefaultPathEnv(s.Platform.OS))
 	}
 	for _, envStr := range s.Image.Config.Env {
 		k, v := parseKeyValue(envStr)
 		s.LLB = s.LLB.AddEnv(k, v)
+	}
+	if s.Hostname != "" {
+		s.LLB = s.LLB.Hostname(s.Hostname)
 	}
 	if s.Image.Config.User != "" {
 		s.LLB = s.LLB.User(s.Image.Config.User)
@@ -178,6 +183,7 @@ func initFromBaseImage(s *State, opts from.Options) error {
 		wd := system.ToSlash(s.Image.Config.WorkingDir, s.Platform.OS)
 		s.LLB = s.LLB.Dir(wd)
 	}
+	s.LLB = s.LLB.Network(s.NetworkMode)
 	resetBaseConfig(s, opts.Reset)
 	applyPlatformMetaArgs(s)
 	return nil

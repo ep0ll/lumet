@@ -394,7 +394,7 @@ func dispatchCopyAdd(ctx context.Context, s *State, cfg copyAddConfig) error {
 		fileOpt = append(fileOpt, llb.IgnoreCache)
 	}
 
-	if s.LLBCaps != nil && s.LLBCaps.Supports(pb.CapMergeOp) == nil && cfg.link && cfg.chmod == "" {
+	if (s.LLBCaps == nil || s.LLBCaps.Supports(pb.CapMergeOp) == nil) && cfg.link && cfg.chmod == "" {
 		pgID := identity.NewID()
 		copyOpts := append([]llb.ConstraintsOpt{llb.Platform(s.Platform)}, fileOpt...)
 		copyOpts = append(copyOpts, llb.ProgressGroup(pgID, pgName, true))

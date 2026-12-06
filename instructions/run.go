@@ -100,13 +100,13 @@ func dispatchRun(ctx context.Context, s *State, cmd run.Command, opts run.Option
 		runOpts = append(runOpts, netOpt)
 	}
 
-	if s.LLBCaps != nil && s.LLBCaps.Supports(pb.CapExecMetaUlimit) == nil {
+	if s.LLBCaps == nil || s.LLBCaps.Supports(pb.CapExecMetaUlimit) == nil {
 		for _, u := range s.Ulimits {
 			runOpts = append(runOpts, llb.AddUlimit(llb.UlimitName(u.Name), u.Soft, u.Hard))
 		}
 	}
 
-	if s.LLBCaps != nil && s.LLBCaps.Supports(pb.CapExecMetaCDI) == nil {
+	if s.LLBCaps == nil || s.LLBCaps.Supports(pb.CapExecMetaCDI) == nil {
 		for _, dev := range s.Devices {
 			dOpts := []llb.CDIDeviceOption{llb.CDIDeviceName(dev.Name)}
 			if dev.Optional {
@@ -116,8 +116,7 @@ func dispatchRun(ctx context.Context, s *State, cmd run.Command, opts run.Option
 		}
 		for _, dev := range opts.Devices {
 			dOpts := []llb.CDIDeviceOption{llb.CDIDeviceName(dev.Name)}
-			if !dev.Optional {
-				// Match BuildKit: optional unless required, or explicit Optional field.
+			if dev.Optional {
 				dOpts = append(dOpts, llb.CDIDeviceOptional)
 			}
 			runOpts = append(runOpts, llb.AddCDIDevice(dOpts...))
@@ -128,15 +127,15 @@ func dispatchRun(ctx context.Context, s *State, cmd run.Command, opts run.Option
 		runOpts = append(runOpts, llb.AddExtraHost(h.Host, h.IP))
 	}
 
-	if s.LLBCaps != nil && s.LLBCaps.Supports(pb.CapExecMountTmpfsSize) == nil && s.ShmSize > 0 {
+	if (s.LLBCaps == nil || s.LLBCaps.Supports(pb.CapExecMountTmpfsSize) == nil) && s.ShmSize > 0 {
 		runOpts = append(runOpts, llb.AddMount("/dev/shm", llb.Scratch(), llb.Tmpfs(llb.TmpfsSize(s.ShmSize))))
 	}
 
-	if s.LLBCaps != nil && s.LLBCaps.Supports(pb.CapExecMetaCgroupParent) == nil && s.CgroupParent != "" {
+	if (s.LLBCaps == nil || s.LLBCaps.Supports(pb.CapExecMetaCgroupParent) == nil) && s.CgroupParent != "" {
 		runOpts = append(runOpts, llb.WithCgroupParent(s.CgroupParent))
 	}
 
-	if s.LLBCaps != nil && s.LLBCaps.Supports(pb.CapExecMetaLinuxResources) == nil && s.LinuxResources != nil {
+	if (s.LLBCaps == nil || s.LLBCaps.Supports(pb.CapExecMetaLinuxResources) == nil) && s.LinuxResources != nil {
 		runOpts = append(runOpts, llb.WithLinuxResources(llb.LinuxResources{
 			Memory:     s.LinuxResources.Memory,
 			MemorySwap: s.LinuxResources.MemorySwap,
@@ -161,6 +160,35 @@ func dispatchRun(ctx context.Context, s *State, cmd run.Command, opts run.Option
 func dispatchRunMounts(ctx context.Context, s *State, mounts []run.Mount) ([]llb.RunOption, error) {
 	var out []llb.RunOption
 	for _, m := range mounts {
+		var err error
+		if m.From != "" {
+			if m.From, err = s.Expand(ctx, m.From); err != nil {
+				return nil, err
+			}
+		}
+		if m.Source != "" {
+			if m.Source, err = s.Expand(ctx, m.Source); err != nil {
+				return nil, err
+			}
+		}
+		if m.Target != "" {
+			if m.Target, err = s.Expand(ctx, m.Target); err != nil {
+				return nil, err
+			}
+		}
+		if m.CacheID != "" {
+			if m.CacheID, err = s.Expand(ctx, m.CacheID); err != nil {
+				return nil, err
+			}
+		}
+		if m.Env != nil {
+			ev, err := s.Expand(ctx, *m.Env)
+			if err != nil {
+				return nil, err
+			}
+			m.Env = &ev
+		}
+
 		switch m.Type {
 		case run.MountSecret:
 			opt, err := dispatchSecretMount(s, m)

@@ -85,6 +85,9 @@ type State struct {
 	ShmSize        int64
 	CgroupParent   string
 	LinuxResources *pb.LinuxResources
+	Hostname       string
+	NetworkMode    pb.NetMode
+	Labels         map[string]string
 
 	CtxPaths map[string]struct{}
 	Paths    map[string]struct{}
@@ -176,6 +179,51 @@ func WithImageMetaResolver(r ImageMetaResolver) StateOption {
 	return func(s *State) { s.ImageMetaResolver = r }
 }
 
+// WithHostname sets the default hostname for RUN instructions in the stage.
+func WithHostname(hostname string) StateOption {
+	return func(s *State) { s.Hostname = hostname }
+}
+
+// WithNetworkMode sets the default network mode for stages.
+func WithNetworkMode(mode pb.NetMode) StateOption {
+	return func(s *State) { s.NetworkMode = mode }
+}
+
+// WithLabels sets build-level OCI image labels merged on Finalize.
+func WithLabels(labels map[string]string) StateOption {
+	return func(s *State) { s.Labels = maps.Clone(labels) }
+}
+
+// WithShmSize sets /dev/shm tmpfs size in bytes for RUN instructions.
+func WithShmSize(bytes int64) StateOption {
+	return func(s *State) { s.ShmSize = bytes }
+}
+
+// WithExtraHosts sets extra /etc/hosts entries for RUN instructions.
+func WithExtraHosts(hosts ...llb.HostIP) StateOption {
+	return func(s *State) { s.ExtraHosts = slices.Clone(hosts) }
+}
+
+// WithUlimits sets ulimits for RUN instructions.
+func WithUlimits(ulimits ...*pb.Ulimit) StateOption {
+	return func(s *State) { s.Ulimits = slices.Clone(ulimits) }
+}
+
+// WithDevices sets CDI devices for RUN instructions.
+func WithDevices(devices ...*pb.CDIDevice) StateOption {
+	return func(s *State) { s.Devices = slices.Clone(devices) }
+}
+
+// WithCgroupParent sets the cgroup parent for RUN instructions.
+func WithCgroupParent(parent string) StateOption {
+	return func(s *State) { s.CgroupParent = parent }
+}
+
+// WithLinuxResources sets Linux cgroup resource limits for RUN instructions.
+func WithLinuxResources(res *pb.LinuxResources) StateOption {
+	return func(s *State) { s.LinuxResources = res }
+}
+
 // NewState creates an initialized State with sensible defaults.
 func NewState(opts ...StateOption) *State {
 	defPlat := platforms.Normalize(platforms.DefaultSpec())
@@ -257,6 +305,27 @@ func cloneDockerImage(src *dockerspec.DockerOCIImage) *dockerspec.DockerOCIImage
 	return &cp
 }
 
+// NewStage returns a fresh State for starting a new build stage while
+// preserving shared registries (Stages, NamedContexts, BuildContext, BuildArgs,
+// GlobalArgs, TargetPlatform, BuildPlatform, LLBCaps, Epoch, Writer, etc.).
+func (s *State) NewStage() *State {
+	ns := s.Clone()
+	ns.LLB = llb.Scratch()
+	ns.Image = newEmptyImage(s.TargetPlatform)
+	ns.BaseImage = nil
+	ns.StageName = ""
+	ns.StageArgs = nil
+	ns.Paths = make(map[string]struct{})
+	ns.Secrets = make(map[string]SecretInfo)
+	ns.SSH = make(map[string]SSHInfo)
+	ns.CmdIndex = 0
+	ns.WorkdirSet = false
+	ns.CmdSet = false
+	ns.EntrypointSet = false
+	ns.HealthcheckSet = false
+	return ns
+}
+
 // AddStage registers a named stage in the state's stage registry.
 func (s *State) AddStage(name string, st *State) {
 	if name == "" || st == nil {
@@ -335,6 +404,69 @@ func (s *State) Marshal(ctx context.Context, w io.Writer, opts ...llb.Constraint
 		return err
 	}
 	return llb.WriteTo(def, w)
+}
+
+// Result holds the finalized LLB state, OCI image configuration, and metadata
+// produced by applying a sequence of instructions.
+type Result struct {
+	LLB         llb.State
+	Image       *dockerspec.DockerOCIImage
+	BaseImage   *dockerspec.DockerOCIImage
+	Epoch       *time.Time
+	CtxPaths    map[string]struct{}
+	Paths       map[string]struct{}
+	Secrets     map[string]SecretInfo
+	SSH         map[string]SSHInfo
+	IgnoreCache bool
+}
+
+// Finalize applies final marshal defaults and build-level labels and returns
+// a Result ready for solving or marshaling.
+func (s *State) Finalize() *Result {
+	if len(s.Labels) > 0 {
+		if s.Image.Config.Labels == nil {
+			s.Image.Config.Labels = make(map[string]string, len(s.Labels))
+		}
+		maps.Copy(s.Image.Config.Labels, s.Labels)
+	}
+	defaults := []llb.ConstraintsOpt{
+		llb.Platform(s.TargetPlatform),
+	}
+	if s.LLBCaps != nil {
+		defaults = append(defaults, llb.WithCaps(*s.LLBCaps))
+	}
+	st := s.LLB.SetMarshalDefaults(defaults...)
+	return &Result{
+		LLB:         st,
+		Image:       s.Image,
+		BaseImage:   s.BaseImage,
+		Epoch:       s.Epoch,
+		CtxPaths:    s.CtxPaths,
+		Paths:       s.Paths,
+		Secrets:     s.Secrets,
+		SSH:         s.SSH,
+		IgnoreCache: s.IgnoreCache,
+	}
+}
+
+// LocalContextOpts returns llb.LocalOption filters (e.g. llb.FollowPaths)
+// derived from the context paths referenced by COPY/ADD/RUN --mount.
+func (s *State) LocalContextOpts() []llb.LocalOption {
+	if len(s.CtxPaths) == 0 {
+		return nil
+	}
+	var paths []string
+	for p := range s.CtxPaths {
+		if p == "/" {
+			return nil
+		}
+		paths = append(paths, strings.TrimPrefix(p, "/"))
+	}
+	slices.Sort(paths)
+	if len(paths) == 0 {
+		return nil
+	}
+	return []llb.LocalOption{llb.FollowPaths(paths)}
 }
 
 // WriteImageConfig writes the OCI image configuration as JSON to w.

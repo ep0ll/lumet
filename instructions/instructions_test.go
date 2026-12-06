@@ -71,10 +71,8 @@ func TestFullMultiStagePipeline(t *testing.T) {
 		t.Fatalf("expected default ssh socket to be tracked")
 	}
 
-	// Stage 2: final runtime stage inheriting stage registry from builder
-	final := builder.Clone()
-	final.Stages = builder.Stages
-	final.StageName = "runtime"
+	// Stage 2: final runtime stage using NewStage()
+	final := builder.NewStage()
 	if err := instructions.ApplyAll(ctx, final,
 		instructions.FromScratch(from.Options{As: "runtime"}),
 		instructions.Maintainer("Lumet Team"),
