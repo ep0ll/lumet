@@ -147,7 +147,23 @@ func parseKVs(args []string) ([]KV, error) {
 	if len(args) == 0 {
 		return nil, errors.New("expected at least one key=value pair")
 	}
-	// Legacy two-arg form without '=': ENV key value
+	// BuildKit's dockerfile/parser emits (key, value, delim) triples for ENV/LABEL,
+	// where delim is "=" or "" (for legacy `ENV key value` without '=').
+	if len(args)%3 == 0 {
+		kvs := make([]KV, 0, len(args)/3)
+		validTriples := true
+		for i := 0; i < len(args); i += 3 {
+			if args[i+2] != "=" && args[i+2] != "" {
+				validTriples = false
+				break
+			}
+			kvs = append(kvs, Pair(args[i], args[i+1]))
+		}
+		if validTriples {
+			return kvs, nil
+		}
+	}
+	// Fallback for two-arg form or explicit key=value strings.
 	if len(args) == 2 && !strings.Contains(args[0], "=") {
 		return []KV{Pair(args[0], args[1])}, nil
 	}

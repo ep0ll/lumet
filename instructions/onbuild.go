@@ -8,14 +8,16 @@ import (
 )
 
 // Onbuild records a string trigger instruction expression in the OCI image
-// config to be executed when this image is used as the base for a downstream
-// build (Dockerfile ONBUILD).
+// config and parses it into an Instruction hook to be executed when this image
+// is used as the base for a downstream build (Dockerfile ONBUILD).
 func Onbuild(expr string) Instruction {
 	return InstructionFunc(func(ctx context.Context, s *State) error {
-		if err := validateOnbuildExpr(expr); err != nil {
+		instr, err := ParseOnBuildInstruction(expr)
+		if err != nil {
 			return err
 		}
 		s.Image.Config.OnBuild = append(s.Image.Config.OnBuild, expr)
+		s.OnBuildHooks = append(s.OnBuildHooks, instr)
 		return nil
 	})
 }

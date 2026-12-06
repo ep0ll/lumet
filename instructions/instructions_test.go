@@ -14,6 +14,7 @@ import (
 	"github.com/ep0ll/lumet/instructions/from"
 	"github.com/ep0ll/lumet/instructions/healthcheck"
 	"github.com/ep0ll/lumet/instructions/run"
+	"github.com/moby/buildkit/client/llb"
 	"github.com/moby/buildkit/solver/pb"
 	dockerspec "github.com/moby/docker-image-spec/specs-go/v1"
 	ocispecs "github.com/opencontainers/image-spec/specs-go/v1"
@@ -390,5 +391,40 @@ func TestOnBuildTriggerExecution(t *testing.T) {
 	}
 	if _, ok := disabledChild.Env(ctx).Get("TRIGGERED"); ok {
 		t.Errorf("expected BUILDKIT_DISABLE_ONBUILD=true to skip ONBUILD trigger")
+	}
+
+	// External OCI image with Config.OnBuild strings parsed via dockerfile/parser
+	extState := instructions.NewState(instructions.WithImageMetaResolver(
+		func(ctx context.Context, ref string, platform *ocispecs.Platform) (llb.State, *dockerspec.DockerOCIImage, error) {
+			img := &dockerspec.DockerOCIImage{}
+			img.OS = "linux"
+			img.Architecture = "amd64"
+			img.Config.OnBuild = []string{
+				"WORKDIR /app",
+				"ENV ONBUILD_EXT=1",
+				"COPY --chmod=0644 package.json /app/",
+				"RUN --mount=type=cache,target=/root/.npm npm install",
+				"EXPOSE 3000/tcp",
+			}
+			return llb.Image(ref), img, nil
+		},
+	))
+	if err := instructions.From("node:22", from.Options{}).Apply(ctx, extState); err != nil {
+		t.Fatalf("external OCI OnBuild trigger failed: %v", err)
+	}
+	if extState.Image.Config.WorkingDir != "/app" {
+		t.Errorf("expected ONBUILD WORKDIR /app, got %q", extState.Image.Config.WorkingDir)
+	}
+	if v, ok := extState.Env(ctx).Get("ONBUILD_EXT"); !ok || v != "1" {
+		t.Errorf("expected ONBUILD_EXT=1, got %q (%v)", v, ok)
+	}
+	if _, ok := extState.Image.Config.ExposedPorts["3000/tcp"]; !ok {
+		t.Errorf("expected ONBUILD EXPOSE 3000/tcp")
+	}
+	if _, ok := extState.CtxPaths["/package.json"]; !ok {
+		t.Errorf("expected ONBUILD COPY to track /package.json in CtxPaths")
+	}
+	if len(extState.Image.Config.OnBuild) != 0 {
+		t.Errorf("expected Config.OnBuild to be cleared after triggering, got %v", extState.Image.Config.OnBuild)
 	}
 }
