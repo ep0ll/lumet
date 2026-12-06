@@ -338,6 +338,9 @@ func TestFinalizeParentsLinkAndValidations(t *testing.T) {
 	if res.Image.Config.Labels["build"] != "ci" {
 		t.Errorf("expected Finalize to merge build-level labels")
 	}
+	if res.SBOM == nil {
+		t.Errorf("expected Finalize to populate SBOMTargets")
+	}
 
 	if err := instructions.Onbuild("FROM alpine").Apply(ctx, s); err == nil {
 		t.Errorf("expected ONBUILD FROM to be rejected")

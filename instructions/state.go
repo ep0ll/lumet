@@ -8,6 +8,7 @@ import (
 	"maps"
 	"math"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -147,10 +148,20 @@ func WithBuildPlatform(p ocispecs.Platform) StateOption {
 }
 
 // WithBuildArgs sets user-supplied --build-arg values.
+// If Epoch is not explicitly set and SOURCE_DATE_EPOCH is a Unix timestamp,
+// Epoch is initialized from it.
 func WithBuildArgs(args map[string]string) StateOption {
 	return func(s *State) {
 		s.BuildArgs = maps.Clone(args)
 		s.ProxyEnv = proxyEnvFromBuildArgs(args)
+		if s.Epoch == nil {
+			if v, ok := args["SOURCE_DATE_EPOCH"]; ok && v != "" {
+				if sec, err := strconv.ParseInt(v, 10, 64); err == nil {
+					t := time.Unix(sec, 0).UTC()
+					s.Epoch = &t
+				}
+			}
+		}
 	}
 }
 
@@ -440,12 +451,19 @@ func (s *State) Marshal(ctx context.Context, w io.Writer, opts ...llb.Constraint
 	return llb.WriteTo(def, w)
 }
 
+// SBOMTargets holds the core and extra LLB states for SBOM scanning.
+type SBOMTargets struct {
+	Core   llb.State
+	Extras map[string]llb.State
+}
+
 // Result holds the finalized LLB state, OCI image configuration, and metadata
 // produced by applying a sequence of instructions.
 type Result struct {
 	LLB         llb.State
 	Image       *dockerspec.DockerOCIImage
 	BaseImage   *dockerspec.DockerOCIImage
+	SBOM        *SBOMTargets
 	Epoch       *time.Time
 	CtxPaths    map[string]struct{}
 	Paths       map[string]struct{}
@@ -454,8 +472,8 @@ type Result struct {
 	IgnoreCache bool
 }
 
-// Finalize applies final marshal defaults and build-level labels and returns
-// a Result ready for solving or marshaling.
+// Finalize applies final marshal defaults, build-level labels, platform metadata,
+// and SBOM scan targets, returning a Result ready for solving or marshaling.
 func (s *State) Finalize() *Result {
 	if len(s.Labels) > 0 {
 		if s.Image.Config.Labels == nil {
@@ -470,10 +488,38 @@ func (s *State) Finalize() *Result {
 		defaults = append(defaults, llb.WithCaps(*s.LLBCaps))
 	}
 	st := s.LLB.SetMarshalDefaults(defaults...)
+
+	sameOSArch := s.TargetPlatform.OS == s.Image.OS && s.TargetPlatform.Architecture == s.Image.Architecture
+	s.Image.OS = s.TargetPlatform.OS
+	s.Image.Architecture = s.TargetPlatform.Architecture
+	if s.TargetPlatform.Variant != "" || !sameOSArch {
+		s.Image.Variant = s.TargetPlatform.Variant
+	}
+	if s.TargetPlatform.OSVersion != "" || !sameOSArch {
+		s.Image.OSVersion = s.TargetPlatform.OSVersion
+	}
+	if s.TargetPlatform.OSFeatures != nil || !sameOSArch {
+		s.Image.OSFeatures = slices.Clone(s.TargetPlatform.OSFeatures)
+	}
+
+	sbom := &SBOMTargets{
+		Core:   st,
+		Extras: map[string]llb.State{},
+	}
+	if s.isArgEnabled("BUILDKIT_SBOM_SCAN_CONTEXT") {
+		sbom.Extras["context"] = s.BuildContext
+	}
+	for name, stage := range s.Stages {
+		if stage != s && stage.isArgEnabled("BUILDKIT_SBOM_SCAN_STAGE") {
+			sbom.Extras[name] = stage.LLB
+		}
+	}
+
 	return &Result{
 		LLB:         st,
 		Image:       s.Image,
 		BaseImage:   s.BaseImage,
+		SBOM:        sbom,
 		Epoch:       s.Epoch,
 		CtxPaths:    s.CtxPaths,
 		Paths:       s.Paths,
@@ -481,6 +527,33 @@ func (s *State) Finalize() *Result {
 		SSH:         s.SSH,
 		IgnoreCache: s.IgnoreCache,
 	}
+}
+
+func (s *State) isArgEnabled(name string) bool {
+	var raw string
+	if v, ok := s.GlobalArgs.Get(name); ok {
+		raw = v
+	}
+	for _, a := range s.StageArgs {
+		if a.Key == name && a.Value != nil {
+			raw = *a.Value
+		}
+	}
+	if v, ok := s.BuildArgs[name]; ok {
+		raw = v
+	}
+	if raw == "" {
+		return false
+	}
+	if b, err := strconv.ParseBool(raw); err == nil {
+		return b
+	}
+	for _, part := range strings.Split(raw, ",") {
+		if strings.EqualFold(strings.TrimSpace(part), s.StageName) && s.StageName != "" {
+			return true
+		}
+	}
+	return false
 }
 
 // LocalContextOpts returns llb.LocalOption filters (e.g. llb.FollowPaths)
