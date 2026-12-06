@@ -241,7 +241,7 @@ func dispatchRunMounts(ctx context.Context, s *State, mounts []run.Mount) ([]llb
 		}
 		if m.ReadOnly {
 			mountOpts = append(mountOpts, llb.Readonly)
-		} else if m.Type == run.MountBind && s.LLBCaps != nil && s.LLBCaps.Supports(pb.CapExecMountBindReadWriteNoOutput) == nil {
+		} else if m.Type == run.MountBind && (s.LLBCaps == nil || s.LLBCaps.Supports(pb.CapExecMountBindReadWriteNoOutput) == nil) {
 			mountOpts = append(mountOpts, llb.ForceNoOutput)
 		}
 		if m.Type == run.MountCache {

@@ -455,3 +455,52 @@ func TestOnBuildTriggerExecution(t *testing.T) {
 		t.Errorf("expected Config.OnBuild to be cleared after triggering, got %v", extState.Image.Config.OnBuild)
 	}
 }
+
+func TestRunMountsNetworkSecurityDevices(t *testing.T) {
+	ctx := context.Background()
+	s := instructions.NewState()
+	if err := instructions.ApplyAll(ctx, s,
+		instructions.FromScratch(from.Options{}),
+		instructions.Run(
+			run.Exec("/bin/sh", "-c", "echo $MY_SECRET"),
+			run.Options{
+				Network:  run.NetworkHost,
+				Security: run.SecurityInsecure,
+				Devices:  []run.Device{{Name: "nvidia.com/gpu=all", Optional: true}},
+				Mounts: []run.Mount{
+					run.BindMount("/mnt/rw", run.SourcePath("/src"), run.ReadWrite()),
+					run.CacheMount("/var/cache/apt", run.UID(1000), run.GID(1000), run.Mode(0750)),
+					run.SecretMount("api_key", run.Env("MY_SECRET"), run.Required()),
+					run.SSHMount(run.Target("/tmp/ssh.sock"), run.UID(1000), run.Mode(0600)),
+				},
+			},
+		),
+	); err != nil {
+		t.Fatalf("Run with all mount/network/security/device options failed: %v", err)
+	}
+
+	def, err := s.LLB.Marshal(ctx)
+	if err != nil {
+		t.Fatalf("Marshal failed: %v", err)
+	}
+	var foundExec bool
+	for _, dt := range def.Def {
+		var op pb.Op
+		if err := op.UnmarshalVT(dt); err == nil && op.GetExec() != nil {
+			foundExec = true
+			execOp := op.GetExec()
+			if execOp.Network != pb.NetMode_HOST {
+				t.Errorf("expected NetMode_HOST, got %v", execOp.Network)
+			}
+			if execOp.Security != pb.SecurityMode_INSECURE {
+				t.Errorf("expected SecurityMode_INSECURE, got %v", execOp.Security)
+			}
+			if len(execOp.CdiDevices) != 1 || execOp.CdiDevices[0].Name != "nvidia.com/gpu=all" || !execOp.CdiDevices[0].Optional {
+				t.Errorf("unexpected CDI devices: %+v", execOp.CdiDevices)
+			}
+		}
+	}
+	if !foundExec {
+		t.Fatalf("expected ExecOp in marshaled LLB")
+	}
+}
