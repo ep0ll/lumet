@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/containerd/platforms"
@@ -38,8 +39,7 @@ func FromStage(base *State, opts from.Options) Instruction {
 		if base == nil {
 			return errors.New("base stage cannot be nil")
 		}
-		inheritStage(s, base, opts)
-		return nil
+		return inheritStage(ctx, s, base, opts)
 	})
 }
 
@@ -61,8 +61,7 @@ func applyFrom(ctx context.Context, s *State, baseName string, opts from.Options
 
 	// 1. Check if baseName refers to a previously registered stage.
 	if base, ok := s.Stage(baseName); ok {
-		inheritStage(s, base, opts)
-		return nil
+		return inheritStage(ctx, s, base, opts)
 	}
 
 	// 2. Check if baseName is "scratch".
@@ -70,6 +69,7 @@ func applyFrom(ctx context.Context, s *State, baseName string, opts from.Options
 		s.LLB = llb.Scratch()
 		s.Image = newEmptyImage(platform)
 		s.BaseImage = cloneDockerImage(s.Image)
+		s.OnBuildHooks = nil
 		s.WorkdirSet = false
 		s.CmdSet = false
 		s.EntrypointSet = false
@@ -91,7 +91,7 @@ func applyFrom(ctx context.Context, s *State, baseName string, opts from.Options
 				s.Image = newEmptyImage(platform)
 			}
 			s.BaseImage = cloneDockerImage(s.Image)
-			if err := initFromBaseImage(s, opts); err != nil {
+			if err := initFromBaseImage(ctx, s, opts); err != nil {
 				return err
 			}
 			if opts.As != "" {
@@ -114,7 +114,7 @@ func applyFrom(ctx context.Context, s *State, baseName string, opts from.Options
 			s.Image = newEmptyImage(platform)
 		}
 		s.BaseImage = cloneDockerImage(s.Image)
-		if err := initFromBaseImage(s, opts); err != nil {
+		if err := initFromBaseImage(ctx, s, opts); err != nil {
 			return err
 		}
 		if opts.As != "" {
@@ -135,7 +135,7 @@ func applyFrom(ctx context.Context, s *State, baseName string, opts from.Options
 	s.LLB = llb.Image(baseName, imgOpts...)
 	s.Image = newEmptyImage(platform)
 	s.BaseImage = cloneDockerImage(s.Image)
-	if err := initFromBaseImage(s, opts); err != nil {
+	if err := initFromBaseImage(ctx, s, opts); err != nil {
 		return err
 	}
 	if opts.As != "" {
@@ -144,12 +144,13 @@ func applyFrom(ctx context.Context, s *State, baseName string, opts from.Options
 	return nil
 }
 
-func inheritStage(s *State, base *State, opts from.Options) {
+func inheritStage(ctx context.Context, s *State, base *State, opts from.Options) error {
 	s.LLB = base.LLB
 	s.Platform = base.Platform
 	s.Image = cloneDockerImage(base.Image)
-	// ONBUILD triggers do not carry over from base stage.
+	// ONBUILD triggers do not carry over as config to grandchildren.
 	s.Image.Config.OnBuild = nil
+	s.OnBuildHooks = nil
 	s.BaseImage = cloneDockerImage(base.BaseImage)
 	s.WorkdirSet = base.WorkdirSet
 	s.StageArgs = append(s.StageArgs, base.StageArgs...)
@@ -158,13 +159,17 @@ func inheritStage(s *State, base *State, opts from.Options) {
 	}
 	resetBaseConfig(s, opts.Reset)
 	applyPlatformMetaArgs(s)
+	if err := triggerOnBuild(ctx, s, base.OnBuildHooks, base.Image.Config.OnBuild, opts); err != nil {
+		return err
+	}
 	if opts.As != "" {
 		s.StageName = opts.As
 		s.AddStage(opts.As, s)
 	}
+	return nil
 }
 
-func initFromBaseImage(s *State, opts from.Options) error {
+func initFromBaseImage(ctx context.Context, s *State, opts from.Options) error {
 	// Ensure PATH is populated when the base image didn't define one (except Windows).
 	if _, ok := shell.EnvsFromSlice(s.Image.Config.Env).Get("PATH"); !ok && s.Platform.OS != "windows" {
 		s.Image.Config.Env = append(s.Image.Config.Env, "PATH="+system.DefaultPathEnv(s.Platform.OS))
@@ -186,6 +191,77 @@ func initFromBaseImage(s *State, opts from.Options) error {
 	s.LLB = s.LLB.Network(s.NetworkMode)
 	resetBaseConfig(s, opts.Reset)
 	applyPlatformMetaArgs(s)
+
+	onbuilds := slices.Clone(s.Image.Config.OnBuild)
+	s.Image.Config.OnBuild = nil
+	return triggerOnBuild(ctx, s, nil, onbuilds, opts)
+}
+
+func isOnbuildDisabled(s *State, opts from.Options) (bool, error) {
+	if s.DisableOnbuild || slices.Contains(opts.Reset, dfcommand.Onbuild) {
+		return true, nil
+	}
+	if v, ok := s.BuildArgs["BUILDKIT_DISABLE_ONBUILD"]; ok && v != "" {
+		b, err := strconv.ParseBool(v)
+		if err != nil {
+			return false, errors.Wrapf(err, "invalid BUILDKIT_DISABLE_ONBUILD value %q", v)
+		}
+		return b, nil
+	}
+	if v, ok := s.GlobalArgs.Get("BUILDKIT_DISABLE_ONBUILD"); ok && v != "" {
+		b, err := strconv.ParseBool(v)
+		if err != nil {
+			return false, errors.Wrapf(err, "invalid BUILDKIT_DISABLE_ONBUILD value %q", v)
+		}
+		return b, nil
+	}
+	return false, nil
+}
+
+func triggerOnBuild(ctx context.Context, s *State, hooks []Instruction, exprs []string, opts from.Options) error {
+	disabled, err := isOnbuildDisabled(s, opts)
+	if err != nil {
+		return err
+	}
+	if disabled {
+		s.OnBuildHooks = nil
+		s.Image.Config.OnBuild = nil
+		return nil
+	}
+
+	prev := s.CmdIsOnBuild
+	s.CmdIsOnBuild = true
+	defer func() { s.CmdIsOnBuild = prev }()
+
+	if len(hooks) > 0 {
+		for _, h := range hooks {
+			if h == nil {
+				continue
+			}
+			if err := h.Apply(ctx, s); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+
+	if len(exprs) > 0 {
+		parseFn := s.OnBuildParser
+		if parseFn == nil {
+			parseFn = ParseOnBuildInstruction
+		}
+		for _, expr := range exprs {
+			instr, err := parseFn(expr)
+			if err != nil {
+				return err
+			}
+			if instr != nil {
+				if err := instr.Apply(ctx, s); err != nil {
+					return err
+				}
+			}
+		}
+	}
 	return nil
 }
 

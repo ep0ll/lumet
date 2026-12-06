@@ -14,6 +14,9 @@ import (
 // as exposed in the OCI image configuration (Dockerfile EXPOSE).
 func Expose(ports ...string) Instruction {
 	return InstructionFunc(func(ctx context.Context, s *State) error {
+		if len(ports) == 0 {
+			return nil
+		}
 		var expanded []string
 		for _, p := range ports {
 			words, err := s.ExpandWords(ctx, p)

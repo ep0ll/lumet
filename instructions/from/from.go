@@ -17,6 +17,7 @@ const (
 	ResetExpose      ResetKey = dfcommand.Expose
 	ResetHealthcheck ResetKey = dfcommand.Healthcheck
 	ResetLabel       ResetKey = dfcommand.Label
+	ResetOnbuild     ResetKey = dfcommand.Onbuild
 	ResetShell       ResetKey = dfcommand.Shell
 	ResetStopSignal  ResetKey = dfcommand.StopSignal
 	ResetUser        ResetKey = dfcommand.User

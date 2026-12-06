@@ -304,4 +304,91 @@ func TestAddGitAndHTTP(t *testing.T) {
 	if buf.Len() == 0 {
 		t.Fatalf("expected non-empty LLB")
 	}
+	if opts := s.LocalContextOpts(); len(opts) != 0 {
+		t.Errorf("expected no local context opts for HTTP/Git ADD, got %d", len(opts))
+	}
+}
+
+func TestFinalizeParentsLinkAndValidations(t *testing.T) {
+	ctx := context.Background()
+	s := instructions.NewState(
+		instructions.WithLabels(map[string]string{"build": "ci"}),
+		instructions.WithHostname("builder-host"),
+		instructions.WithShmSize(128*1024*1024),
+	)
+
+	err := instructions.ApplyAll(ctx, s,
+		instructions.From("alpine:3.20", from.Options{}),
+		instructions.Copy(
+			dfcopy.Src("pkg/sub/./file.go"),
+			dfcopy.Dest("/app/"),
+			dfcopy.Options{Parents: true, Link: true, Exclude: []string{"*.tmp"}},
+		),
+	)
+	if err != nil {
+		t.Fatalf("ApplyAll failed: %v", err)
+	}
+
+	if opts := s.LocalContextOpts(); len(opts) != 1 {
+		t.Errorf("expected 1 LocalContextOpts FollowPaths, got %d", len(opts))
+	}
+
+	res := s.Finalize()
+	if res.Image.Config.Labels["build"] != "ci" {
+		t.Errorf("expected Finalize to merge build-level labels")
+	}
+
+	if err := instructions.Onbuild("FROM alpine").Apply(ctx, s); err == nil {
+		t.Errorf("expected ONBUILD FROM to be rejected")
+	}
+	if err := instructions.Healthcheck(healthcheck.Options{}).Apply(ctx, s); err == nil {
+		t.Errorf("expected empty HEALTHCHECK Test to be rejected")
+	}
+}
+
+func TestOnBuildTriggerExecution(t *testing.T) {
+	ctx := context.Background()
+
+	// Base stage with typed OnbuildInstr
+	base := instructions.NewState()
+	if err := instructions.ApplyAll(ctx, base,
+		instructions.FromScratch(from.Options{As: "onbuild-base"}),
+		instructions.OnbuildInstr("ENV TRIGGERED=yes", instructions.Env(instructions.Pair("TRIGGERED", "yes"))),
+	); err != nil {
+		t.Fatalf("base stage failed: %v", err)
+	}
+	if len(base.Image.Config.OnBuild) != 1 {
+		t.Fatalf("expected 1 OnBuild entry on base, got %d", len(base.Image.Config.OnBuild))
+	}
+
+	// Child stage inheriting from onbuild-base triggers the ONBUILD instruction automatically
+	child := base.NewStage()
+	if err := instructions.From("onbuild-base", from.Options{As: "child"}).Apply(ctx, child); err != nil {
+		t.Fatalf("child From failed: %v", err)
+	}
+	if v, ok := child.Env(ctx).Get("TRIGGERED"); !ok || v != "yes" {
+		t.Errorf("expected ONBUILD trigger to set TRIGGERED=yes, got %q (%v)", v, ok)
+	}
+	if len(child.Image.Config.OnBuild) != 0 || len(child.OnBuildHooks) != 0 {
+		t.Errorf("expected child OnBuild config and hooks to be cleared")
+	}
+
+	// Child stage with ResetOnbuild skips the trigger
+	resetChild := base.NewStage()
+	if err := instructions.From("onbuild-base", from.Options{Reset: []from.ResetKey{from.ResetOnbuild}}).Apply(ctx, resetChild); err != nil {
+		t.Fatalf("resetChild From failed: %v", err)
+	}
+	if _, ok := resetChild.Env(ctx).Get("TRIGGERED"); ok {
+		t.Errorf("expected ResetOnbuild to skip ONBUILD trigger")
+	}
+
+	// Child stage with BUILDKIT_DISABLE_ONBUILD=true skips the trigger
+	disabledChild := base.NewStage()
+	disabledChild.BuildArgs = map[string]string{"BUILDKIT_DISABLE_ONBUILD": "true"}
+	if err := instructions.From("onbuild-base", from.Options{}).Apply(ctx, disabledChild); err != nil {
+		t.Fatalf("disabledChild From failed: %v", err)
+	}
+	if _, ok := disabledChild.Env(ctx).Get("TRIGGERED"); ok {
+		t.Errorf("expected BUILDKIT_DISABLE_ONBUILD=true to skip ONBUILD trigger")
+	}
 }

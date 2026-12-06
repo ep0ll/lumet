@@ -412,7 +412,7 @@ func dispatchCopyAdd(ctx context.Context, s *State, cfg copyAddConfig) error {
 	// Track used paths.
 	if cfg.from == "" && cfg.fromState == nil {
 		for _, src := range cfg.paths {
-			if !cfg.isAdd || (!strings.HasPrefix(src, "http://") && !strings.HasPrefix(src, "https://")) {
+			if !cfg.isAdd || (!isHTTPSource(src) && !isGitSource(src)) {
 				s.CtxPaths[path.Join("/", filepath.ToSlash(src))] = struct{}{}
 			}
 		}

@@ -7,12 +7,16 @@ import (
 
 	"github.com/ep0ll/lumet/instructions/healthcheck"
 	dockerspec "github.com/moby/docker-image-spec/specs-go/v1"
+	"github.com/pkg/errors"
 )
 
 // Healthcheck configures container health checking in the OCI image config
 // (Dockerfile HEALTHCHECK).
 func Healthcheck(opts healthcheck.Options) Instruction {
 	return InstructionFunc(func(ctx context.Context, s *State) error {
+		if len(opts.Test.Args) == 0 {
+			return errors.New("HEALTHCHECK requires a Test (use healthcheck.Cmd, healthcheck.Shell, or healthcheck.None)")
+		}
 		s.HealthcheckSet = true
 		s.Image.Config.Healthcheck = &dockerspec.HealthcheckConfig{
 			Test:          slices.Clone(opts.Test.Args),

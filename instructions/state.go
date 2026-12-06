@@ -54,6 +54,10 @@ type ContextResolver func(ctx context.Context, name string) (llb.State, *dockers
 // and OCI image config (e.g. via BuildKit's llb.ImageMetaResolver).
 type ImageMetaResolver func(ctx context.Context, ref string, platform *ocispecs.Platform) (llb.State, *dockerspec.DockerOCIImage, error)
 
+// OnBuildParser optionally parses string ONBUILD triggers from external base
+// images (Image.Config.OnBuild) into Instruction callbacks.
+type OnBuildParser func(expr string) (Instruction, error)
+
 // State holds the mutable build state passed to each Instruction callback.
 type State struct {
 	LLB       llb.State
@@ -97,10 +101,15 @@ type State struct {
 	PrefixPlatform bool
 	CmdIndex       int
 	CmdTotal       int
+	CmdIsOnBuild   bool
 	WorkdirSet     bool
 	CmdSet         bool
 	EntrypointSet  bool
 	HealthcheckSet bool
+
+	OnBuildHooks   []Instruction
+	DisableOnbuild bool
+	OnBuildParser  OnBuildParser
 
 	GitAdvice        bool
 	GitDebugCommands bool
@@ -177,6 +186,16 @@ func WithContextResolver(r ContextResolver) StateOption {
 // WithImageMetaResolver sets a custom resolver for base image metadata.
 func WithImageMetaResolver(r ImageMetaResolver) StateOption {
 	return func(s *State) { s.ImageMetaResolver = r }
+}
+
+// WithDisableOnbuild skips executing ONBUILD triggers when inheriting a base image or stage.
+func WithDisableOnbuild(disable bool) StateOption {
+	return func(s *State) { s.DisableOnbuild = disable }
+}
+
+// WithOnBuildParser sets a parser for string ONBUILD triggers from external base images.
+func WithOnBuildParser(p OnBuildParser) StateOption {
+	return func(s *State) { s.OnBuildParser = p }
 }
 
 // WithHostname sets the default hostname for RUN instructions in the stage.
@@ -271,6 +290,7 @@ func (s *State) Clone() *State {
 	}
 	c.BuildArgs = maps.Clone(s.BuildArgs)
 	c.StageArgs = slices.Clone(s.StageArgs)
+	c.OnBuildHooks = slices.Clone(s.OnBuildHooks)
 	c.CtxPaths = make(map[string]struct{})
 	c.Paths = maps.Clone(s.Paths)
 	c.Secrets = maps.Clone(s.Secrets)
@@ -315,6 +335,8 @@ func (s *State) NewStage() *State {
 	ns.BaseImage = nil
 	ns.StageName = ""
 	ns.StageArgs = nil
+	ns.OnBuildHooks = nil
+	ns.CmdIsOnBuild = false
 	ns.Paths = make(map[string]struct{})
 	ns.Secrets = make(map[string]SecretInfo)
 	ns.SSH = make(map[string]SSHInfo)
@@ -496,6 +518,9 @@ func (s *State) prefixCommand(str string) string {
 	}
 	s.CmdIndex++
 	out += fmt.Sprintf("%*d/%d] ", int(1+math.Log10(float64(s.CmdTotal))), s.CmdIndex, s.CmdTotal)
+	if s.CmdIsOnBuild {
+		out += "ONBUILD "
+	}
 	return out + str
 }
 
