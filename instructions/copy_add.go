@@ -22,6 +22,7 @@ import (
 	digest "github.com/opencontainers/go-digest"
 	ocispecs "github.com/opencontainers/image-spec/specs-go/v1"
 	"github.com/pkg/errors"
+	mode "github.com/tonistiigi/dchapes-mode"
 )
 
 type inlineContent struct {
@@ -169,7 +170,7 @@ func dispatchCopyAdd(ctx context.Context, s *State, cfg copyAddConfig) error {
 		if !cfg.isAdd {
 			return errors.New("checksum can't be specified for COPY")
 		}
-		if len(cfg.paths) != 1 {
+		if len(cfg.paths) != 1 || len(cfg.inlines) > 0 {
 			return errors.New("checksum can't be specified for multiple sources")
 		}
 		if !isHTTPSource(cfg.paths[0]) && !isGitSource(cfg.paths[0]) {
@@ -199,7 +200,7 @@ func dispatchCopyAdd(ctx context.Context, s *State, cfg copyAddConfig) error {
 		rawSources = append(rawSources, in.name)
 	}
 	rawCmd := cmdName + " " + strings.Join(rawSources, " ") + " " + cfg.dest
-	pgName := s.prefixCommand(rawCmd)
+	pgName := s.prefixCommand(processCmdEnv(s.ShellLex, rawCmd, s.Env(ctx)))
 
 	var a *llb.FileAction
 	appendCopy := func(srcSt llb.State, srcPath, dstPath string, opts ...llb.CopyOption) {
@@ -450,12 +451,20 @@ func parseChmodOpt(chmod string) (*llb.ChmodOpt, error) {
 	}
 	chopt := &llb.ChmodOpt{}
 	p, err := strconv.ParseUint(chmod, 8, 32)
+	nonOctalErr := errors.Errorf("invalid chmod parameter: '%v'. it should be octal string and between 0 and 07777", chmod)
 	if err == nil {
 		if p > 0o7777 {
-			return nil, errors.Errorf("invalid chmod parameter: %q; must be octal between 0 and 07777", chmod)
+			return nil, nonOctalErr
 		}
 		chopt.Mode = os.FileMode(p)
 		return chopt, nil
+	}
+	if _, err := mode.Parse(chmod); err != nil {
+		var ne *strconv.NumError
+		if errors.As(err, &ne) {
+			return nil, nonOctalErr
+		}
+		return nil, err
 	}
 	chopt.ModeStr = chmod
 	return chopt, nil

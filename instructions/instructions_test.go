@@ -361,6 +361,17 @@ func TestFinalizeParentsLinkAndValidations(t *testing.T) {
 	if err := instructions.Expose("badip:80:80/tcp").Apply(ctx, s); err == nil {
 		t.Errorf("expected invalid IP in EXPOSE to be rejected")
 	}
+
+	// Validate symbolic and invalid --chmod via dchapes-mode
+	if err := instructions.Copy(dfcopy.Src("a"), dfcopy.Dest("/b"), dfcopy.Options{Chmod: "u+x,g-w"}).Apply(ctx, s); err != nil {
+		t.Fatalf("expected valid symbolic chmod to succeed, got: %v", err)
+	}
+	if err := instructions.Copy(dfcopy.Src("a"), dfcopy.Dest("/b"), dfcopy.Options{Chmod: "9999"}).Apply(ctx, s); err == nil {
+		t.Errorf("expected invalid numeric chmod 9999 to be rejected")
+	}
+	if err := instructions.Copy(dfcopy.Src("a"), dfcopy.Dest("/b"), dfcopy.Options{Chmod: "invalid-mode"}).Apply(ctx, s); err == nil {
+		t.Errorf("expected invalid symbolic chmod to be rejected")
+	}
 }
 
 func TestOnBuildTriggerExecution(t *testing.T) {
