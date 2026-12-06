@@ -345,6 +345,22 @@ func TestFinalizeParentsLinkAndValidations(t *testing.T) {
 	if err := instructions.Healthcheck(healthcheck.Options{}).Apply(ctx, s); err == nil {
 		t.Errorf("expected empty HEALTHCHECK Test to be rejected")
 	}
+
+	// Validate EXPOSE IPv4/IPv6/hostPort/portRange parity with BuildKit convert_expose.go
+	if err := instructions.Expose("127.0.0.1:8000-8001:80-81/tcp", "[::1]:8080:8080/udp").Apply(ctx, s); err != nil {
+		t.Fatalf("Expose with IP/hostPort/range failed: %v", err)
+	}
+	for _, p := range []string{"80/tcp", "81/tcp", "8080/udp"} {
+		if _, ok := s.Image.Config.ExposedPorts[p]; !ok {
+			t.Errorf("expected exposed port %s", p)
+		}
+	}
+	if err := instructions.Expose("8000-8002:80-81/tcp").Apply(ctx, s); err == nil {
+		t.Errorf("expected mismatched host/container port range to be rejected")
+	}
+	if err := instructions.Expose("badip:80:80/tcp").Apply(ctx, s); err == nil {
+		t.Errorf("expected invalid IP in EXPOSE to be rejected")
+	}
 }
 
 func TestOnBuildTriggerExecution(t *testing.T) {

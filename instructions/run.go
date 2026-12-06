@@ -431,21 +431,38 @@ func withSecretEnvMask(mounts []run.Mount, env shell.EnvGetter) shell.EnvGetter 
 	set := false
 	for _, m := range mounts {
 		if m.Type == run.MountSecret && m.Env != nil {
-			if !set {
-				for _, k := range env.Keys() {
-					if v, ok := env.Get(k); ok {
-						ev = ev.AddOrReplace(k, v)
-					}
-				}
-				set = true
-			}
-			ev = ev.AddOrReplace(*m.Env, "***")
+			ev = ev.AddOrReplace(*m.Env, "****")
+			set = true
 		}
 	}
 	if !set {
 		return env
 	}
-	return ev
+	return &secretEnv{base: env, env: ev}
+}
+
+type secretEnv struct {
+	base shell.EnvGetter
+	env  *llb.EnvList
+}
+
+func (s *secretEnv) Get(key string) (string, bool) {
+	if v, ok := s.env.Get(key); ok {
+		return v, true
+	}
+	return s.base.Get(key)
+}
+
+func (s *secretEnv) Keys() []string {
+	bkeys := s.base.Keys()
+	skeys := s.env.Keys()
+	keys := make([]string, 0, len(bkeys)+len(skeys))
+	for _, k := range bkeys {
+		if _, ok := s.env.Get(k); !ok {
+			keys = append(keys, k)
+		}
+	}
+	return append(keys, skeys...)
 }
 
 func processCmdEnv(shlex *shell.Lex, cmd string, env shell.EnvGetter) string {

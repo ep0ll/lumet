@@ -16,6 +16,7 @@ import (
 	"github.com/moby/buildkit/frontend/dockerfile/shell"
 	"github.com/moby/buildkit/solver/pb"
 	"github.com/moby/buildkit/util/apicaps"
+	"github.com/moby/buildkit/util/system"
 	dockerspec "github.com/moby/docker-image-spec/specs-go/v1"
 	ocispecs "github.com/opencontainers/image-spec/specs-go/v1"
 )
@@ -274,9 +275,17 @@ func NewState(opts ...StateOption) *State {
 func newEmptyImage(p ocispecs.Platform) *dockerspec.DockerOCIImage {
 	img := &dockerspec.DockerOCIImage{}
 	img.OS = p.OS
+	img.OSVersion = p.OSVersion
+	if p.OSFeatures != nil {
+		img.OSFeatures = slices.Clone(p.OSFeatures)
+	}
 	img.Architecture = p.Architecture
 	img.Variant = p.Variant
 	img.RootFS.Type = "layers"
+	img.Config.WorkingDir = "/"
+	if p.OS != "windows" {
+		img.Config.Env = []string{"PATH=" + system.DefaultPathEnv(p.OS)}
+	}
 	return img
 }
 
@@ -322,6 +331,9 @@ func cloneDockerImage(src *dockerspec.DockerOCIImage) *dockerspec.DockerOCIImage
 	}
 	cp.History = slices.Clone(src.History)
 	cp.RootFS.DiffIDs = slices.Clone(src.RootFS.DiffIDs)
+	if src.OSFeatures != nil {
+		cp.OSFeatures = slices.Clone(src.OSFeatures)
+	}
 	return &cp
 }
 

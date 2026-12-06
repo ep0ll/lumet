@@ -74,7 +74,9 @@ func applyFrom(ctx context.Context, s *State, baseName string, opts from.Options
 		s.CmdSet = false
 		s.EntrypointSet = false
 		s.HealthcheckSet = false
-		applyPlatformMetaArgs(s)
+		if err := initFromBaseImage(ctx, s, opts); err != nil {
+			return err
+		}
 		if opts.As != "" {
 			s.AddStage(opts.As, s)
 		}
