@@ -1,0 +1,255 @@
+package instructions
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/containerd/platforms"
+	"github.com/ep0ll/lumet/instructions/from"
+	"github.com/moby/buildkit/client/llb"
+	dfcommand "github.com/moby/buildkit/frontend/dockerfile/command"
+	"github.com/moby/buildkit/frontend/dockerfile/shell"
+	"github.com/moby/buildkit/util/system"
+	dockerspec "github.com/moby/docker-image-spec/specs-go/v1"
+	ocispecs "github.com/opencontainers/image-spec/specs-go/v1"
+	"github.com/pkg/errors"
+)
+
+const emptyImageName = "scratch"
+
+// From initializes a build stage from an image reference, "scratch", or a
+// previously registered stage name.
+func From(image string, opts from.Options) Instruction {
+	return InstructionFunc(func(ctx context.Context, s *State) error {
+		return applyFrom(ctx, s, image, opts)
+	})
+}
+
+// FromScratch initializes a build stage from an empty scratch filesystem.
+func FromScratch(opts from.Options) Instruction {
+	return From(emptyImageName, opts)
+}
+
+// FromStage initializes a build stage by inheriting directly from an existing *State.
+func FromStage(base *State, opts from.Options) Instruction {
+	return InstructionFunc(func(ctx context.Context, s *State) error {
+		if base == nil {
+			return errors.New("base stage cannot be nil")
+		}
+		inheritStage(s, base, opts)
+		return nil
+	})
+}
+
+func applyFrom(ctx context.Context, s *State, baseName string, opts from.Options) error {
+	// Expand any global ARGs in the base image name.
+	if expanded, _, err := s.ShellLex.ProcessWord(baseName, s.GlobalArgs); err == nil && expanded != "" {
+		baseName = expanded
+	}
+
+	platform := s.TargetPlatform
+	if opts.Platform != nil {
+		platform = platforms.Normalize(*opts.Platform)
+	}
+	s.Platform = platform
+
+	if opts.As != "" {
+		s.StageName = opts.As
+	}
+
+	// 1. Check if baseName refers to a previously registered stage.
+	if base, ok := s.Stage(baseName); ok {
+		inheritStage(s, base, opts)
+		return nil
+	}
+
+	// 2. Check if baseName is "scratch".
+	if strings.EqualFold(baseName, emptyImageName) {
+		s.LLB = llb.Scratch()
+		s.Image = newEmptyImage(platform)
+		s.BaseImage = cloneDockerImage(s.Image)
+		s.WorkdirSet = false
+		s.CmdSet = false
+		s.EntrypointSet = false
+		s.HealthcheckSet = false
+		applyPlatformMetaArgs(s)
+		if opts.As != "" {
+			s.AddStage(opts.As, s)
+		}
+		return nil
+	}
+
+	// 3. Check custom ContextResolver (e.g. named contexts).
+	if s.ContextResolver != nil {
+		if st, img, err := s.ContextResolver(ctx, baseName); err == nil {
+			s.LLB = st
+			if img != nil {
+				s.Image = cloneDockerImage(img)
+			} else {
+				s.Image = newEmptyImage(platform)
+			}
+			s.BaseImage = cloneDockerImage(s.Image)
+			if err := initFromBaseImage(s, opts); err != nil {
+				return err
+			}
+			if opts.As != "" {
+				s.AddStage(opts.As, s)
+			}
+			return nil
+		}
+	}
+
+	// 4. Check ImageMetaResolver if provided.
+	if s.ImageMetaResolver != nil {
+		st, img, err := s.ImageMetaResolver(ctx, baseName, &platform)
+		if err != nil {
+			return err
+		}
+		s.LLB = st
+		if img != nil {
+			s.Image = cloneDockerImage(img)
+		} else {
+			s.Image = newEmptyImage(platform)
+		}
+		s.BaseImage = cloneDockerImage(s.Image)
+		if err := initFromBaseImage(s, opts); err != nil {
+			return err
+		}
+		if opts.As != "" {
+			s.AddStage(opts.As, s)
+		}
+		return nil
+	}
+
+	// 5. Default: construct llb.Image directly.
+	imgOpts := []llb.ImageOption{
+		llb.Platform(platform),
+		opts.ResolveMode,
+		llb.WithCustomName(s.prefixCommand(fmt.Sprintf("FROM %s", baseName))),
+	}
+	imgOpts = append(imgOpts, opts.ImageOpts...)
+	s.LLB = llb.Image(baseName, imgOpts...)
+	s.Image = newEmptyImage(platform)
+	s.BaseImage = cloneDockerImage(s.Image)
+	if err := initFromBaseImage(s, opts); err != nil {
+		return err
+	}
+	if opts.As != "" {
+		s.AddStage(opts.As, s)
+	}
+	return nil
+}
+
+func inheritStage(s *State, base *State, opts from.Options) {
+	s.LLB = base.LLB
+	s.Platform = base.Platform
+	s.Image = cloneDockerImage(base.Image)
+	// ONBUILD triggers do not carry over from base stage.
+	s.Image.Config.OnBuild = nil
+	s.BaseImage = cloneDockerImage(base.BaseImage)
+	s.WorkdirSet = base.WorkdirSet
+	s.StageArgs = append(s.StageArgs, base.StageArgs...)
+	for p := range base.Paths {
+		s.Paths[p] = struct{}{}
+	}
+	resetBaseConfig(s, opts.Reset)
+	applyPlatformMetaArgs(s)
+	if opts.As != "" {
+		s.StageName = opts.As
+		s.AddStage(opts.As, s)
+	}
+}
+
+func initFromBaseImage(s *State, opts from.Options) error {
+	// Ensure PATH is populated when the base image didn't define one.
+	if len(s.Image.Config.Env) == 0 {
+		s.Image.Config.Env = []string{"PATH=" + system.DefaultPathEnv(s.Platform.OS)}
+	}
+	for _, envStr := range s.Image.Config.Env {
+		k, v := parseKeyValue(envStr)
+		s.LLB = s.LLB.AddEnv(k, v)
+	}
+	if s.Image.Config.User != "" {
+		s.LLB = s.LLB.User(s.Image.Config.User)
+	}
+	if s.Image.Config.WorkingDir != "" {
+		wd := system.ToSlash(s.Image.Config.WorkingDir, s.Platform.OS)
+		s.LLB = s.LLB.Dir(wd)
+	}
+	resetBaseConfig(s, opts.Reset)
+	applyPlatformMetaArgs(s)
+	return nil
+}
+
+func resetBaseConfig(s *State, keys []from.ResetKey) {
+	for _, k := range keys {
+		switch k {
+		case dfcommand.Cmd:
+			s.Image.Config.Cmd = nil
+		case dfcommand.Entrypoint:
+			s.Image.Config.Entrypoint = nil
+		case dfcommand.Env:
+			for _, env := range slices.Clone(s.Image.Config.Env) {
+				key, _ := parseKeyValue(env)
+				unsetEnvInState(s, key)
+			}
+		case dfcommand.Expose:
+			s.Image.Config.ExposedPorts = nil
+		case dfcommand.Healthcheck:
+			s.Image.Config.Healthcheck = nil
+		case dfcommand.Label:
+			s.Image.Config.Labels = nil
+		case dfcommand.Shell:
+			s.Image.Config.Shell = nil
+		case dfcommand.StopSignal:
+			s.Image.Config.StopSignal = ""
+		case dfcommand.User:
+			s.Image.Config.User = ""
+			s.LLB = s.LLB.User("")
+		case dfcommand.Volume:
+			s.Image.Config.Volumes = nil
+		case dfcommand.Workdir:
+			s.Image.Config.WorkingDir = ""
+			s.LLB = s.LLB.Dir("/")
+			s.WorkdirSet = true
+		}
+	}
+	if len(keys) > 0 && len(s.Image.Config.Cmd) == 0 && len(s.Image.Config.Entrypoint) == 0 {
+		s.Image.Config.ArgsEscaped = false //nolint:staticcheck
+	}
+}
+
+func applyPlatformMetaArgs(s *State) {
+	tp := s.TargetPlatform
+	bp := s.BuildPlatform
+	meta := map[string]string{
+		"TARGETPLATFORM": platforms.FormatAll(tp),
+		"TARGETOS":       tp.OS,
+		"TARGETARCH":     tp.Architecture,
+		"TARGETVARIANT":  tp.Variant,
+		"BUILDPLATFORM":  platforms.FormatAll(bp),
+		"BUILDOS":        bp.OS,
+		"BUILDARCH":      bp.Architecture,
+		"BUILDVARIANT":   bp.Variant,
+	}
+	for k, v := range meta {
+		s.GlobalArgs = s.GlobalArgs.AddOrReplace(k, v)
+	}
+}
+
+func unsetEnvInState(s *State, key string) {
+	for _, k := range s.Env(context.Background()).Keys() {
+		if shell.EqualEnvKeys(k, key) {
+			s.LLB = s.LLB.DelEnv(k)
+		}
+	}
+	s.Image.Config.Env = delEnvSlice(s.Image.Config.Env, key)
+	s.StageArgs = slices.DeleteFunc(s.StageArgs, func(arg ArgValue) bool {
+		return shell.EqualEnvKeys(arg.Key, key)
+	})
+}
+
+var _ = (*dockerspec.DockerOCIImage)(nil)
+var _ = ocispecs.Platform{}
