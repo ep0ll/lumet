@@ -15,6 +15,7 @@ import (
 	"github.com/containerd/platforms"
 	"github.com/moby/buildkit/client/llb"
 	"github.com/moby/buildkit/frontend/dockerfile/shell"
+	gwclient "github.com/moby/buildkit/frontend/gateway/client"
 	"github.com/moby/buildkit/solver/pb"
 	"github.com/moby/buildkit/util/apicaps"
 	"github.com/moby/buildkit/util/system"
@@ -120,6 +121,7 @@ type State struct {
 
 	ContextResolver   ContextResolver
 	ImageMetaResolver ImageMetaResolver
+	GatewayClient     gwclient.Client
 
 	// Writer receives human-readable history/trace lines when non-nil.
 	Writer io.Writer
@@ -208,6 +210,12 @@ func WithDisableOnbuild(disable bool) StateOption {
 // WithOnBuildParser sets a parser for string ONBUILD triggers from external base images.
 func WithOnBuildParser(p OnBuildParser) StateOption {
 	return func(s *State) { s.OnBuildParser = p }
+}
+
+// WithGatewayClient optionally binds a BuildKit gateway client for resolving
+// SOURCE_DATE_EPOCH from "context" or stage metadata.
+func WithGatewayClient(c gwclient.Client) StateOption {
+	return func(s *State) { s.GatewayClient = c }
 }
 
 // WithHostname sets the default hostname for RUN instructions in the stage.
