@@ -312,7 +312,8 @@ func {{.CName}}({{cParams .}}) {{cReturn .}} {
 `))
 
 func main() {
-	srcDir := flag.String("src", "/Users/sai/vscode/buildkit/client/llb", "source llb directory")
+	srcDir := flag.String("src", "/Users/sai/vscode/buildkit/client/llb", "source directory")
+	pkgPattern := flag.String("pkg", "./...", "package pattern")
 	outDir := flag.String("out", "/Users/sai/vscode/lumet/cabi", "output cabi directory")
 	flag.Parse()
 
@@ -333,7 +334,7 @@ func main() {
 		Mode: packages.NeedName | packages.NeedFiles | packages.NeedSyntax | packages.NeedTypes | packages.NeedTypesInfo,
 		Dir:  *srcDir,
 	}
-	pkgs, err := packages.Load(cfg, "./...")
+	pkgs, err := packages.Load(cfg, *pkgPattern)
 	if err != nil {
 		panic(err)
 	}

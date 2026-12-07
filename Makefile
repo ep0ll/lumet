@@ -39,6 +39,8 @@ generate-ant:
 
 generate-cabi:
 	go run ./cabigen -src $(BUILDKIT_DIR)/client/llb -out $(CABI_DIR)
+	go run ./cabigen -src . -pkg $(INSTRUCTIONS_PKG) -out $(CABI_DIR)/instructions
+	go run ./cabigen -src . -pkg $(CONTEXT_PKG) -out $(CABI_DIR)/context
 	mkdir -p $(CABI_DIR)/build
 	go build -buildmode=c-shared -o $(CABI_DIR)/build/libllb.dylib ./cabi/llb
 	go build -buildmode=c-shared -o $(CABI_DIR)/build/libllb_imagemetaresolver.dylib ./cabi/llb/imagemetaresolver
