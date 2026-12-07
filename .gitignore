@@ -37,3 +37,6 @@ cabi/build/
 *.dylib
 *.so
 *.dll
+
+# Rust build artifacts
+cabi/rust/target/

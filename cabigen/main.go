@@ -20,14 +20,16 @@ type ParamSpec struct {
 	Name       string
 	CType      string
 	GoType     string
+	RustType   string
 	IsVariadic bool
 	Kind       string // "prim", "string", "handle", "variadic_handle", "bytes"
 }
 
 type ReturnSpec struct {
-	CType  string
-	GoType string
-	Kind   string // "prim", "string", "handle", "error"
+	CType    string
+	GoType   string
+	RustType string
+	Kind     string // "prim", "string", "handle", "error"
 }
 
 type FuncSpec struct {
@@ -336,6 +338,7 @@ func main() {
 		panic(err)
 	}
 
+	mods := make(map[string][]FileSpec)
 	for _, p := range pkgs {
 		if len(p.Errors) > 0 {
 			fmt.Fprintf(os.Stderr, "package %s errors: %v\n", p.PkgPath, p.Errors)
@@ -451,8 +454,12 @@ func main() {
 			if err := os.WriteFile(outPath, formatted, 0o644); err != nil {
 				panic(err)
 			}
+			mods[p.Name] = append(mods[p.Name], spec)
 			fmt.Printf("Generated %s (%d funcs, %d vars)\n", outPath, len(spec.Funcs), len(spec.Vars))
 		}
+	}
+	if err := generateRustCrate(*outDir, mods); err != nil {
+		panic(err)
 	}
 }
 
@@ -509,10 +516,11 @@ func buildFuncSpec(prefix, pkgName string, fn *ast.FuncDecl, sig *types.Signatur
 			return fs, false
 		}
 		fs.Params = append(fs.Params, ParamSpec{
-			Name:   pName,
-			CType:  cType,
-			GoType: goType,
-			Kind:   kind,
+			Name:     pName,
+			CType:    cType,
+			GoType:   goType,
+			RustType: rustTypeFor(t, pkgName),
+			Kind:     kind,
 		})
 	}
 
@@ -530,7 +538,7 @@ func buildFuncSpec(prefix, pkgName string, fn *ast.FuncDecl, sig *types.Signatur
 			cType = "C.uint64_t"
 			kind = "handle"
 		}
-		rs := ReturnSpec{CType: cType, GoType: "", Kind: kind}
+		rs := ReturnSpec{CType: cType, GoType: "", RustType: rustTypeFor(t, pkgName), Kind: kind}
 		fs.Returns = append(fs.Returns, rs)
 		fs.NonErrRets = append(fs.NonErrRets, rs)
 	}
@@ -548,6 +556,18 @@ func hasUnexportedPkgType(goType string) bool {
 		}
 	}
 	return false
+}
+
+func rustTypeFor(t types.Type, pkgName string) string {
+	if ptr, ok := t.(*types.Pointer); ok {
+		t = ptr.Elem()
+	}
+	if named, ok := t.(*types.Named); ok {
+		if named.Obj().Pkg() != nil && named.Obj().Pkg().Name() == pkgName && named.Obj().Exported() {
+			return named.Obj().Name()
+		}
+	}
+	return ""
 }
 
 func typeBaseName(t types.Type) string {
