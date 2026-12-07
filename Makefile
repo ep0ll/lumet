@@ -29,8 +29,20 @@ generate-context:
 generate-yaegi:
 	go run ./cli/yaegigen -src $(BUILDKIT_DIR) -pkg $(LLB_PKG) -base $(LLB_BASE) -out $(YAEGI_OUT)
 
+generate-yaegi-instructions:
+	go run ./cli/yaegigen -src . -pkg $(INSTRUCTIONS_PKG) -base $(INSTRUCTIONS_BASE) -out ./yaegi/gen/instructions
+
+generate-yaegi-context:
+	go run ./cli/yaegigen -src . -pkg $(CONTEXT_PKG) -base $(CONTEXT_BASE) -out ./yaegi/gen/context
+
 generate-ant:
 	go run ./cli/antgen -src $(BUILDKIT_DIR) -pkg $(LLB_PKG) -base $(LLB_BASE) -out $(ANT_OUT)
+
+generate-ant-instructions:
+	go run ./cli/antgen -src . -pkg $(INSTRUCTIONS_PKG) -base $(INSTRUCTIONS_BASE) -out ./ant/gen/instructions
+
+generate-ant-context:
+	go run ./cli/antgen -src . -pkg $(CONTEXT_PKG) -base $(CONTEXT_BASE) -out ./ant/gen/context
 
 build:
 	go build ./...
