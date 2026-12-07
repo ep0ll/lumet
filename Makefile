@@ -12,14 +12,15 @@ STARLARK_DIR := ./starlark/gen
 YAEGI_DIR := ./yaegi/gen
 ANT_DIR := ./ant/gen
 CABI_DIR := ./cabi
+TS_DIR := ./ts/gen
 
 .PHONY: all build test clean tidy vendor \
-	generate generate-starlark generate-yaegi generate-ant generate-cabi generate-rust \
+	generate generate-starlark generate-yaegi generate-ant generate-cabi generate-rust generate-ts \
 	generate-llb generate-instructions generate-context
 
 all: build
 
-generate: generate-starlark generate-yaegi generate-ant generate-cabi
+generate: generate-starlark generate-yaegi generate-ant generate-cabi generate-ts
 
 generate-starlark:
 	go run ./cli/starlarkgen -src $(BUILDKIT_DIR) -pkg $(LLB_PKG) -base $(LLB_BASE) -out $(STARLARK_DIR)/llb
@@ -46,6 +47,11 @@ generate-cabi:
 
 generate-rust: generate-cabi
 	cd $(CABI_DIR)/rust && cargo check
+
+generate-ts:
+	go run ./cli/tsgen -src $(BUILDKIT_DIR)/client/llb -out $(TS_DIR)
+	go run ./cli/tsgen -src . -pkg $(INSTRUCTIONS_PKG) -out $(TS_DIR)/instructions
+	go run ./cli/tsgen -src . -pkg $(CONTEXT_PKG) -out $(TS_DIR)/context
 
 generate-llb:
 	go run ./cli/starlarkgen -src $(BUILDKIT_DIR) -pkg $(LLB_PKG) -base $(LLB_BASE) -out $(STARLARK_DIR)/llb
@@ -75,4 +81,4 @@ vendor:
 	go mod vendor
 
 clean:
-	rm -rf $(STARLARK_DIR) $(YAEGI_DIR) $(ANT_DIR) $(CABI_DIR)/build $(CABI_DIR)/rust/target
+	rm -rf $(STARLARK_DIR) $(YAEGI_DIR) $(ANT_DIR) $(CABI_DIR)/build $(CABI_DIR)/rust/target $(TS_DIR)
