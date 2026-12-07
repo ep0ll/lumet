@@ -31,3 +31,9 @@ go.work.sum
 # Editor/IDE
 # .idea/
 # .vscode/
+
+# C ABI build artifacts
+cabi/build/
+*.dylib
+*.so
+*.dll
