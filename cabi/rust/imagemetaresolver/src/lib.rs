@@ -4,9 +4,11 @@
 use std::ffi::{c_char, c_void};
 
 #[repr(transparent)] #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)] pub struct Handle(pub u64);
+impl Handle { pub const fn raw(self) -> u64 { self.0 } }
 pub type AbiResult<T> = std::result::Result<T, Handle>;
 
 mod support;
-pub use support::{AbiError, AbiString, Result};
+pub use support::{Error, AbiString, Result};
+pub(crate) use support::Error as AbiError;
 
 pub mod resolver;

@@ -3,11 +3,39 @@ use std::ffi::{c_char, CStr, CString, NulError};
 use std::fmt;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct AbiError { pub message: String }
-impl AbiError { pub fn new(message: impl Into<String>) -> Self { Self { message: message.into() } } }
-impl fmt::Display for AbiError { fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result { f.write_str(&self.message) } }
-impl std::error::Error for AbiError {}
-pub type Result<T> = std::result::Result<T, AbiError>;
+pub struct Error { pub message: String }
+impl Error { pub fn new(message: impl Into<String>) -> Self { Self { message: message.into() } } }
+impl fmt::Display for Error { fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result { f.write_str(&self.message) } }
+impl std::error::Error for Error {}
+impl From<NulError> for Error { fn from(error: NulError) -> Self { Self::new(error.to_string()) } }
+pub type Result<T> = std::result::Result<T, Error>;
+
+unsafe extern "C" {
+    fn llb_sourceresolver_handle_free(handle: u64);
+    fn llb_sourceresolver_string_free(value: *mut c_char);
+    fn llb_sourceresolver_error_string(error: u64) -> *mut c_char;
+}
+pub fn error_from_handle(raw: u64) -> Error {
+    if raw == 0 { return Error::new("unknown Go error"); }
+    unsafe {
+        let ptr = llb_sourceresolver_error_string(raw);
+        let text = if ptr.is_null() { "unknown Go error".to_owned() } else {
+            let value = CStr::from_ptr(ptr).to_string_lossy().into_owned();
+            llb_sourceresolver_string_free(ptr);
+            value
+        };
+        llb_sourceresolver_handle_free(raw);
+        Error::new(text)
+    }
+}
+pub fn result_handle(raw: u64, error: u64, what: &'static str) -> Result<crate::Handle> {
+    if error != 0 { return Err(error_from_handle(error)); }
+    if raw == 0 { return Err(Error::new(format!("Go returned a null {what} handle"))); }
+    Ok(crate::Handle(raw))
+}
+pub fn handles(values: &[crate::Handle]) -> (*const u64, i64) { if values.is_empty() { (std::ptr::null(), 0) } else { (values.as_ptr().cast(), values.len() as i64) } }
+pub fn bytes(value: &[u8]) -> (*const std::ffi::c_void, i64) { (value.as_ptr().cast(), value.len() as i64) }
+pub fn cstring_arg(value: &str) -> std::result::Result<CString, NulError> { CString::new(value) }
 
 pub struct AbiString { ptr: *mut c_char, free: unsafe extern "C" fn(*mut c_char) }
 impl AbiString {
