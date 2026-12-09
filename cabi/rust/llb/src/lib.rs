@@ -9,6 +9,7 @@ pub type AbiResult<T> = std::result::Result<T, Handle>;
 mod support;
 pub use support::{AbiError, AbiString, Result};
 
+pub mod api;
 pub mod r#async;
 pub mod definition;
 #[repr(transparent)] #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)] pub struct DefinitionOp(pub Handle);

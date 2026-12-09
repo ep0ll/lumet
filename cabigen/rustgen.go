@@ -35,6 +35,9 @@ func generateRustCrate(out string, mods map[string][]FileSpec) error {
 		lib.WriteString("#[repr(transparent)] #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)] pub struct Handle(pub u64);\n")
 		lib.WriteString("pub type AbiResult<T> = std::result::Result<T, Handle>;\n\n")
 		lib.WriteString("mod support;\npub use support::{AbiError, AbiString, Result};\n\n")
+		if name == "llb" {
+			lib.WriteString("pub mod api;\n")
+		}
 		seen := map[string]bool{}
 		for _, fs := range files {
 			mod := strings.TrimSuffix(fs.OutFile, ".go")
@@ -77,7 +80,11 @@ pub fn bytes_args(value: &[u8]) -> (*const std::ffi::c_void, i64) { (value.as_pt
 		if err := os.WriteFile(filepath.Join(cd, "src", "support.rs"), []byte(support), 0o644); err != nil {
 			return err
 		}
-		if err := os.WriteFile(filepath.Join(cd, "Cargo.toml"), []byte(fmt.Sprintf("[package]\nname = \"lumet-%s\"\nversion = \"0.1.0\"\nedition = \"2021\"\n", name)), 0o644); err != nil {
+		cargo := fmt.Sprintf("[package]\nname = \"lumet-%s\"\nversion = \"0.1.0\"\nedition = \"2021\"\n", name)
+		if name == "llb" {
+			cargo += "\n[dependencies]\nprost = \"0.14\"\nsolver = { path = \"/Users/sai/vscode/llb-rs/crates/solver\" }\n"
+		}
+		if err := os.WriteFile(filepath.Join(cd, "Cargo.toml"), []byte(cargo), 0o644); err != nil {
 			return err
 		}
 		for _, fs := range files {
