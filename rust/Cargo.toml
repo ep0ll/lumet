@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/llb", "crates/llbbuild", "crates/sourceresolver", "crates/imagemetaresolver"]
+members = ["crates/llb", "crates/llbbuild", "crates/sourceresolver", "crates/imagemetaresolver", "examples"]
 
 [workspace.dependencies]
 tokio = { version = "1", features = ["rt"] }
