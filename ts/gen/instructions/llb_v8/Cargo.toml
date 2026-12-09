@@ -1,8 +1,0 @@
-[package]
-name = "llb-v8"
-version = "0.1.0"
-edition = "2021"
-
-[dependencies]
-v8 = "158"
-llb-ffi = { path = "../../../cabi/rust" }
