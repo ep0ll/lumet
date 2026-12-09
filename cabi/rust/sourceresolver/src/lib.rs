@@ -19,3 +19,4 @@ impl HandleValue for ImageMetaResolver { fn raw(&self) -> u64 { self.0.raw() } }
 pub mod types;
 #[repr(transparent)] #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)] pub struct MetaResolver(pub Handle);
 impl HandleValue for MetaResolver { fn raw(&self) -> u64 { self.0.raw() } }
+pub mod interop;

@@ -15,11 +15,11 @@ crates/imagemetaresolver   resolver.rs
 Place this folder next to `cabi/` (repo root). Dependency order: llb <- {llbbuild, sourceresolver, imagemetaresolver}.
 
 ## Go ABI additions
-- `llb_Definition_Bytes`, `llb_slice_string_new`, `llb_slice_handle_new`, `llb_slice_len`,
-  `llb_slice_string_at` are exported by `cabi/llb/interop.go`.
-- `llb_sourceresolver_bytes_data` (sourceresolver/src/lib.rs)
-- `llb_PassthroughInputs_New` (passthrough.rs); constructors for sourceresolver `Opt`/`SourceOp`
-  handles; a handle constructor for image `ResolveMode`.
+- `llb_Definition_Bytes`, `llb_slice_string_new`, `llb_slice_state_new`, `llb_slice_len`,
+  `llb_slice_string_at`, and `llb_PassthroughInputs_New` are generated in
+  `cabi/llb/interop.go`.
+- `llb_sourceresolver_bytes_data` is generated in
+  `cabi/llb/sourceresolver/interop.go`.
 
 ## Assumptions
 Option handles are borrowed (not consumed) by Go; handles from different generated runtimes

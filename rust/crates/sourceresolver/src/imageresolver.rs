@@ -7,7 +7,8 @@ use llb::{handle_types, Handle};
 use sys::imageresolver as i;
 
 use crate::types::{MetaResolver, Opt};
-use crate::{llb_sourceresolver_bytes_data, SR};
+use crate::SR;
+use sys::interop::llb_sourceresolver_bytes_data;
 
 handle_types!(ImageMetaResolver, ConfigBytes);
 
@@ -19,7 +20,13 @@ impl ConfigBytes {
     pub fn to_vec(&self) -> Vec<u8> {
         let mut len = 0i64;
         let p = unsafe { llb_sourceresolver_bytes_data(self.id(), &mut len) };
-        if p.is_null() { Vec::new() } else { unsafe { std::slice::from_raw_parts(p as *const u8, len as usize).to_vec() } }
+        if p.is_null() {
+            Vec::new()
+        } else {
+            let value = unsafe { std::slice::from_raw_parts(p as *const u8, len as usize).to_vec() };
+            unsafe { (SR.string_free)(p as *mut std::ffi::c_char) };
+            value
+        }
     }
 }
 

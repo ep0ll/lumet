@@ -18,7 +18,7 @@ impl Definition {
         let d = self.clone();
         blocking(move || unsafe {
             let (mut len, mut err) = (0i64, 0u64);
-            let p = ffi::llb_Definition_Bytes(d.id(), &mut len, &mut err);
+            let p = sys::interop::llb_Definition_Bytes(d.id(), &mut len, &mut err);
             check(err)?;
             if p.is_null() { return Err(Error("null definition bytes".into())); }
             let bytes = std::slice::from_raw_parts(p as *const u8, len as usize).to_vec();

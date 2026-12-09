@@ -1,5 +1,5 @@
 //! Shared error, ownership and FFI helpers (used by every crate in this workspace).
-use std::ffi::{c_char, c_void, CStr, CString, NulError};
+use std::ffi::{c_char, CStr, CString, NulError};
 use std::fmt;
 use std::sync::Arc;
 
@@ -22,15 +22,6 @@ pub mod ffi {
         pub fn llb_error_string(e: u64) -> *mut c_char;
         pub fn llb_context_background() -> u64;
 
-        // ---- ADD on the Go side: the generated ABI cannot move bytes/slices ----
-        /// Serialize a Go `*llb.Definition` to protobuf bytes (free with `llb_string_free`).
-        pub fn llb_Definition_Bytes(def: u64, out_len: *mut i64, out_err: *mut u64) -> *mut c_void;
-        /// Build a Go `[]string` from a C array of C strings.
-        pub fn llb_slice_string_new(items: *const *const c_char, len: i64) -> u64;
-        /// Build a Go slice of handles (e.g. `[]llb.State`).
-        pub fn llb_slice_handle_new(items: *const u64, len: i64) -> u64;
-        pub fn llb_slice_len(h: u64) -> i64;
-        pub fn llb_slice_string_at(h: u64, i: i64) -> *mut c_char;
     }
 }
 
@@ -178,8 +169,8 @@ pub fn bg() -> Result<Raw> { LLB.background() }
 pub fn string_slice(items: &[String]) -> Result<Raw> {
     let cs = items.iter().map(|s| c(s)).collect::<Result<Vec<_>>>()?;
     let ps: Vec<*const c_char> = cs.iter().map(|s| s.as_ptr()).collect();
-    Raw::new(&LLB, unsafe { ffi::llb_slice_string_new(ps.as_ptr(), ps.len() as i64) }, "[]string")
+    Raw::new(&LLB, unsafe { sys::interop::llb_slice_string_new(ps.as_ptr(), ps.len() as i64) }, "[]string")
 }
 pub fn read_string_slice(h: u64) -> Vec<String> {
-    unsafe { (0..ffi::llb_slice_len(h)).filter_map(|i| take_string(ffi::llb_slice_string_at(h, i))).collect() }
+    unsafe { (0..sys::interop::llb_slice_len(h)).filter_map(|i| take_string(sys::interop::llb_slice_string_at(h, i))).collect() }
 }

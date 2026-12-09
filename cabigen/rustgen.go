@@ -60,6 +60,9 @@ func generateRustCrate(out string, mods map[string][]FileSpec) error {
 				}
 			}
 		}
+		if name == "llb" || name == "sourceresolver" {
+			lib.WriteString("pub mod interop;\n")
+		}
 		if err := os.WriteFile(filepath.Join(cd, "src/lib.rs"), lib.Bytes(), 0o644); err != nil {
 			return err
 		}
@@ -129,6 +132,11 @@ pub fn bytes_args(value: &[u8]) -> (*const std::ffi::c_void, i64) { (value.as_pt
 		if err := os.WriteFile(filepath.Join(cd, "Cargo.toml"), []byte(cargo), 0o644); err != nil {
 			return err
 		}
+		if name == "llb" || name == "sourceresolver" {
+			if err := os.WriteFile(filepath.Join(cd, "src", "interop.rs"), []byte(rustInterop(name)), 0o644); err != nil {
+				return err
+			}
+		}
 		for _, fs := range files {
 			mod := strings.TrimSuffix(fs.OutFile, ".go")
 			mod = strings.ReplaceAll(mod, "-", "_")
@@ -167,6 +175,30 @@ pub fn bytes_args(value: &[u8]) -> (*const std::ffi::c_void, i64) { (value.as_pt
 		}
 	}
 	return writeRustWorkspace(rd, crates)
+}
+
+func rustInterop(pkg string) string {
+	if pkg == "sourceresolver" {
+		return `//! Rust declarations for generated sourceresolver byte interop.
+use std::ffi::c_void;
+
+unsafe extern "C" {
+    pub fn llb_sourceresolver_bytes_data(handle: u64, out_len: *mut i64) -> *const c_void;
+}
+`
+	}
+	return `//! Rust declarations for generated llb interop helpers.
+use std::ffi::c_void;
+
+unsafe extern "C" {
+    pub fn llb_Definition_Bytes(def: u64, out_len: *mut i64, out_err: *mut u64) -> *mut c_void;
+    pub fn llb_slice_string_new(items: *const *const std::ffi::c_char, len: i64) -> u64;
+    pub fn llb_slice_state_new(items: *const u64, len: i64, out_err: *mut u64) -> u64;
+    pub fn llb_PassthroughInputs_New(states: *const u64, outputs: *const bool, len: i64, out_err: *mut u64) -> u64;
+    pub fn llb_slice_len(handle: u64) -> i64;
+    pub fn llb_slice_string_at(handle: u64, index: i64) -> *mut std::ffi::c_char;
+}
+`
 }
 
 func rustName(c string) string {

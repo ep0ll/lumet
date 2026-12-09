@@ -8,7 +8,11 @@ handle_types!(MergeOp);
 
 fn state_slice(inputs: &[State]) -> Result<Raw> {
     let i = ids(inputs);
-    Raw::new(&LLB, unsafe { ffi::llb_slice_handle_new(sl(&i).0, i.len() as i64) }, "[]State")
+    let (ptr, len) = sl(&i);
+    let mut error = 0;
+    let handle = unsafe { sys::interop::llb_slice_state_new(ptr, len, &mut error) };
+    check(error)?;
+    Raw::new(&LLB, handle, "[]State")
 }
 pub fn new_merge(inputs: &[State], c_: &Constraints) -> Result<MergeOp> {
     MergeOp::wrap(unsafe { m::llb_NewMerge(state_slice(inputs)?.id(), c_.id()) })

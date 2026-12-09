@@ -129,3 +129,4 @@ impl HandleValue for State { fn raw(&self) -> u64 { self.0.raw() } }
 impl HandleValue for Vertex { fn raw(&self) -> u64 { self.0.raw() } }
 pub trait VertexLike: HandleValue {}
 impl VertexLike for Vertex {}
+pub mod interop;
