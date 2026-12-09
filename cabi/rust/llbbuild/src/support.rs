@@ -33,6 +33,9 @@ pub fn result_handle(raw: u64, error: u64, what: &'static str) -> Result<crate::
     if raw == 0 { return Err(Error::new(format!("Go returned a null {what} handle"))); }
     Ok(crate::Handle(raw))
 }
+pub fn result_value<T>(value: T, error: u64) -> Result<T> {
+    if error != 0 { Err(error_from_handle(error)) } else { Ok(value) }
+}
 pub fn handles(values: &[crate::Handle]) -> (*const u64, i64) { if values.is_empty() { (std::ptr::null(), 0) } else { (values.as_ptr().cast(), values.len() as i64) } }
 pub fn bytes(value: &[u8]) -> (*const std::ffi::c_void, i64) { (value.as_ptr().cast(), value.len() as i64) }
 pub fn cstring_arg(value: &str) -> std::result::Result<CString, NulError> { CString::new(value) }

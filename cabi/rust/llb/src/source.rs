@@ -265,13 +265,13 @@ pub fn shared_key_hint(h: *mut c_char) -> u64 { unsafe { llb_SharedKeyHint(h) } 
 pub fn source_op_inputs(self_: u64) -> u64 { unsafe { llb_SourceOp_Inputs(self_) } }
 
 /// Rust façade for `llb_SourceOp_Marshal`.
-pub fn source_op_marshal(self_: u64, ctx: u64, constraints: u64, out1: *mut u64, out2: *mut u64, out3: *mut u64, outErr: *mut u64) -> *mut c_char { unsafe { llb_SourceOp_Marshal(self_, ctx, constraints, out1, out2, out3, outErr) } }
+pub fn source_op_marshal(self_: u64, ctx: u64, constraints: u64, out1: *mut u64, out2: *mut u64, out3: *mut u64) -> crate::Result<*mut c_char> { let mut error = 0u64; let value = unsafe { llb_SourceOp_Marshal(self_, ctx, constraints, out1, out2, out3, &mut error) }; crate::support::result_value(value, error) }
 
 /// Rust façade for `llb_SourceOp_Output`.
 pub fn source_op_output(self_: u64) -> u64 { unsafe { llb_SourceOp_Output(self_) } }
 
 /// Rust façade for `llb_SourceOp_Validate`.
-pub fn source_op_validate(self_: u64, ctx: u64, c: u64, outErr: *mut u64) -> u64 { unsafe { llb_SourceOp_Validate(self_, ctx, c, outErr) } }
+pub fn source_op_validate(self_: u64, ctx: u64, c: u64) -> crate::Result<u64> { let mut error = 0u64; let value = unsafe { llb_SourceOp_Validate(self_, ctx, c, &mut error) }; crate::support::result_value(value, error) }
 
 /// Rust façade for `llb_VerifyPGPSignature`.
 pub fn verify_p_g_p_signature(info: u64) -> u64 { unsafe { llb_VerifyPGPSignature(info) } }

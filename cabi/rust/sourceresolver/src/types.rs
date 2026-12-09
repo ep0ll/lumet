@@ -26,4 +26,4 @@ pub fn sourceresolver_get_resolver_type_o_c_i_layout() -> i64 { unsafe { llb_sou
 pub fn sourceresolver_get_resolver_type_registry() -> i64 { unsafe { llb_sourceresolver_Get_ResolverTypeRegistry() } }
 
 /// Rust façade for `llb_sourceresolver_MetaResolver_ResolveSourceMetadata`.
-pub fn sourceresolver_meta_resolver_resolve_source_metadata(self_: u64, ctx: u64, op: u64, opt: u64, outErr: *mut u64) -> u64 { unsafe { llb_sourceresolver_MetaResolver_ResolveSourceMetadata(self_, ctx, op, opt, outErr) } }
+pub fn sourceresolver_meta_resolver_resolve_source_metadata(self_: u64, ctx: u64, op: u64, opt: u64) -> crate::Result<u64> { let mut error = 0u64; let value = unsafe { llb_sourceresolver_MetaResolver_ResolveSourceMetadata(self_, ctx, op, opt, &mut error) }; crate::support::result_value(value, error) }

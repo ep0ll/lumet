@@ -5,6 +5,8 @@ use std::ffi::{c_char, c_void};
 
 #[repr(transparent)] #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)] pub struct Handle(pub u64);
 impl Handle { pub const fn raw(self) -> u64 { self.0 } }
+pub trait HandleValue { fn raw(&self) -> u64; }
+
 pub type AbiResult<T> = std::result::Result<T, Handle>;
 
 mod support;

@@ -34,6 +34,7 @@ func generateRustCrate(out string, mods map[string][]FileSpec) error {
 		lib.WriteString("use std::ffi::{c_char, c_void};\n\n")
 		lib.WriteString("#[repr(transparent)] #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)] pub struct Handle(pub u64);\n")
 		lib.WriteString("impl Handle { pub const fn raw(self) -> u64 { self.0 } }\n")
+		lib.WriteString("pub trait HandleValue { fn raw(&self) -> u64; }\n\n")
 		lib.WriteString("pub type AbiResult<T> = std::result::Result<T, Handle>;\n\n")
 		lib.WriteString("mod support;\npub use support::{Error, AbiString, Result};\npub(crate) use support::Error as AbiError;\n\n")
 		if name == "llb" {
@@ -51,6 +52,10 @@ func generateRustCrate(out string, mods map[string][]FileSpec) error {
 			for _, f := range fs.Funcs {
 				if f.IsMethod && !seen[f.RecvType] {
 					lib.WriteString(fmt.Sprintf("#[repr(transparent)] #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)] pub struct %s(pub Handle);\n", f.RecvType))
+					lib.WriteString(fmt.Sprintf("impl HandleValue for %s { fn raw(&self) -> u64 { self.0.raw() } }\n", f.RecvType))
+					if f.RecvType == "Output" || f.RecvType == "Vertex" {
+						lib.WriteString(fmt.Sprintf("pub trait %sLike: HandleValue {}\nimpl %sLike for %s {}\n", f.RecvType, f.RecvType, f.RecvType))
+					}
 					seen[f.RecvType] = true
 				}
 			}
@@ -97,6 +102,9 @@ pub fn result_handle(raw: u64, error: u64, what: &'static str) -> Result<crate::
     if raw == 0 { return Err(Error::new(format!("Go returned a null {what} handle"))); }
     Ok(crate::Handle(raw))
 }
+pub fn result_value<T>(value: T, error: u64) -> Result<T> {
+    if error != 0 { Err(error_from_handle(error)) } else { Ok(value) }
+}
 pub fn handles(values: &[crate::Handle]) -> (*const u64, i64) { if values.is_empty() { (std::ptr::null(), 0) } else { (values.as_ptr().cast(), values.len() as i64) } }
 pub fn bytes(value: &[u8]) -> (*const std::ffi::c_void, i64) { (value.as_ptr().cast(), value.len() as i64) }
 pub fn cstring_arg(value: &str) -> std::result::Result<CString, NulError> { CString::new(value) }
@@ -141,7 +149,16 @@ pub fn bytes_args(value: &[u8]) -> (*const std::ffi::c_void, i64) { (value.as_pt
 				name := rustName(f.CName)
 				ret := rustCType(funcReturn(f))
 				b.WriteString(fmt.Sprintf("/// Rust façade for `%s`.\n", f.CName))
-				b.WriteString(fmt.Sprintf("pub fn %s(%s) -> %s { unsafe { %s(%s) } }\n\n", name, rustParams(f), ret, f.CName, rustCallArgs(f)))
+				if f.HasError {
+					call := rustFacadeArgs(f)
+					if call != "" {
+						call += ", "
+					}
+					call += "&mut error"
+					b.WriteString(fmt.Sprintf("pub fn %s(%s) -> crate::Result<%s> { let mut error = 0u64; let value = unsafe { %s(%s) }; crate::support::result_value(value, error) }\n\n", name, rustFacadeParams(f), ret, f.CName, call))
+				} else {
+					b.WriteString(fmt.Sprintf("pub fn %s(%s) -> %s { unsafe { %s(%s) } }\n\n", name, rustParams(f), ret, f.CName, rustCallArgs(f)))
+				}
 			}
 			content := strings.TrimRight(b.String(), "\n") + "\n"
 			if err := os.WriteFile(filepath.Join(cd, "src", mod+".rs"), []byte(content), 0o644); err != nil {
@@ -196,6 +213,24 @@ func rustCallArgs(f FuncSpec) string {
 		a = append(a, "outErr")
 	}
 	return strings.Join(a, ", ")
+}
+
+func rustFacadeParams(f FuncSpec) string {
+	params := rustParams(f)
+	parts := strings.Split(params, ", ")
+	if len(parts) > 0 && f.HasError {
+		parts = parts[:len(parts)-1]
+	}
+	return strings.Join(parts, ", ")
+}
+
+func rustFacadeArgs(f FuncSpec) string {
+	args := rustCallArgs(f)
+	parts := strings.Split(args, ", ")
+	if len(parts) > 0 && f.HasError {
+		parts = parts[:len(parts)-1]
+	}
+	return strings.Join(parts, ", ")
 }
 
 func funcReturn(f FuncSpec) string {

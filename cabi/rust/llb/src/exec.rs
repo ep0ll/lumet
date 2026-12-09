@@ -210,13 +210,13 @@ pub fn exec_op_get_mount(self_: u64, target: *mut c_char) -> u64 { unsafe { llb_
 pub fn exec_op_inputs(self_: u64) -> u64 { unsafe { llb_ExecOp_Inputs(self_) } }
 
 /// Rust façade for `llb_ExecOp_Marshal`.
-pub fn exec_op_marshal(self_: u64, ctx: u64, c: u64, out1: *mut u64, out2: *mut u64, out3: *mut u64, outErr: *mut u64) -> *mut c_char { unsafe { llb_ExecOp_Marshal(self_, ctx, c, out1, out2, out3, outErr) } }
+pub fn exec_op_marshal(self_: u64, ctx: u64, c: u64, out1: *mut u64, out2: *mut u64, out3: *mut u64) -> crate::Result<*mut c_char> { let mut error = 0u64; let value = unsafe { llb_ExecOp_Marshal(self_, ctx, c, out1, out2, out3, &mut error) }; crate::support::result_value(value, error) }
 
 /// Rust façade for `llb_ExecOp_Output`.
 pub fn exec_op_output(self_: u64) -> u64 { unsafe { llb_ExecOp_Output(self_) } }
 
 /// Rust façade for `llb_ExecOp_Validate`.
-pub fn exec_op_validate(self_: u64, ctx: u64, c: u64, outErr: *mut u64) -> u64 { unsafe { llb_ExecOp_Validate(self_, ctx, c, outErr) } }
+pub fn exec_op_validate(self_: u64, ctx: u64, c: u64) -> crate::Result<u64> { let mut error = 0u64; let value = unsafe { llb_ExecOp_Validate(self_, ctx, c, &mut error) }; crate::support::result_value(value, error) }
 
 /// Rust façade for `llb_ExecState_AddMount`.
 pub fn exec_state_add_mount(self_: u64, target: *mut c_char, source: u64, opt: *const u64, optLen: i64) -> u64 { unsafe { llb_ExecState_AddMount(self_, target, source, opt, optLen) } }

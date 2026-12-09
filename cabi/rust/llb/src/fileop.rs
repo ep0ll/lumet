@@ -120,13 +120,13 @@ pub fn file_action_with_state(self_: u64, s: u64) -> u64 { unsafe { llb_FileActi
 pub fn file_op_inputs(self_: u64) -> u64 { unsafe { llb_FileOp_Inputs(self_) } }
 
 /// Rust façade for `llb_FileOp_Marshal`.
-pub fn file_op_marshal(self_: u64, ctx: u64, c: u64, out1: *mut u64, out2: *mut u64, out3: *mut u64, outErr: *mut u64) -> *mut c_char { unsafe { llb_FileOp_Marshal(self_, ctx, c, out1, out2, out3, outErr) } }
+pub fn file_op_marshal(self_: u64, ctx: u64, c: u64, out1: *mut u64, out2: *mut u64, out3: *mut u64) -> crate::Result<*mut c_char> { let mut error = 0u64; let value = unsafe { llb_FileOp_Marshal(self_, ctx, c, out1, out2, out3, &mut error) }; crate::support::result_value(value, error) }
 
 /// Rust façade for `llb_FileOp_Output`.
 pub fn file_op_output(self_: u64) -> u64 { unsafe { llb_FileOp_Output(self_) } }
 
 /// Rust façade for `llb_FileOp_Validate`.
-pub fn file_op_validate(self_: u64, arg0: u64, arg1: u64, outErr: *mut u64) -> u64 { unsafe { llb_FileOp_Validate(self_, arg0, arg1, outErr) } }
+pub fn file_op_validate(self_: u64, arg0: u64, arg1: u64) -> crate::Result<u64> { let mut error = 0u64; let value = unsafe { llb_FileOp_Validate(self_, arg0, arg1, &mut error) }; crate::support::result_value(value, error) }
 
 /// Rust façade for `llb_Mkdir`.
 pub fn mkdir(p: *mut c_char, m: u64, opt: *const u64, optLen: i64) -> u64 { unsafe { llb_Mkdir(p, m, opt, optLen) } }
