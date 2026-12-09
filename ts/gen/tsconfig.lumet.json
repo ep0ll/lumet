@@ -1,0 +1,13 @@
+{
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": {
+      "lumet:*": ["./*/index.ts"],
+      "lumet:llb": ["./llb/index.ts"],
+      "lumet:llb/*": ["./llb/*"],
+      "lumet:llbbuild": ["./llb/llbbuild/index.ts"],
+      "lumet:sourceresolver": ["./llb/sourceresolver/index.ts"],
+      "lumet:imagemetaresolver": ["./llb/imagemetaresolver/index.ts"]
+    }
+  }
+}

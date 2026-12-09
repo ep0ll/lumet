@@ -38,6 +38,17 @@ func Get[T any](h uint64) (T, bool) {
 	return tv, ok
 }
 
+// GetAny is used by the TypeScript/V8 dynamic bridge. Typed generated ABI
+// functions remain the primary interface; this helper only adapts JSON values
+// to the concrete Go types expected by exported functions and methods.
+func GetAny(h uint64) (any, bool) {
+	if h == 0 { return nil, false }
+	mu.RLock()
+	v, ok := table[h]
+	mu.RUnlock()
+	return v, ok
+}
+
 func Free(h uint64) {
 	if h == 0 {
 		return

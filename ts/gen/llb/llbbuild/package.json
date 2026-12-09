@@ -1,0 +1,11 @@
+{
+  "name": "@lumet/llbbuild",
+  "version": "0.1.0",
+  "type": "module",
+  "types": "./index.ts",
+  "exports": {
+    ".": "./index.ts",
+    "./*": "./*"
+  },
+  "sideEffects": false
+}
