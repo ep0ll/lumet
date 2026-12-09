@@ -1,0 +1,8 @@
+[package]
+name = "sourceresolver"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+llb = { path = "../llb" }
+sys = { package = "lumet-sourceresolver", path = "../../../cabi/rust/sourceresolver" }
