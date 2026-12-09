@@ -101,6 +101,62 @@ func llb_CPUShares(shares C.uint64_t) C.uint64_t {
 	return C.uint64_t(rt.Put(r0))
 }
 
+//export llb_ConstraintsOpt_SetConstraintsOption
+func llb_ConstraintsOpt_SetConstraintsOption(self C.uint64_t, arg0 C.uint64_t) {
+	recv, _ := rt.Get[pkg.ConstraintsOpt](uint64(self))
+	go_arg0, _ := rt.Get[*pkg.Constraints](uint64(arg0))
+	recv.SetConstraintsOption(go_arg0)
+}
+
+//export llb_ConstraintsOpt_SetGitOption
+func llb_ConstraintsOpt_SetGitOption(self C.uint64_t, arg0 C.uint64_t) {
+	recv, _ := rt.Get[pkg.ConstraintsOpt](uint64(self))
+	go_arg0, _ := rt.Get[*pkg.GitInfo](uint64(arg0))
+	recv.SetGitOption(go_arg0)
+}
+
+//export llb_ConstraintsOpt_SetHTTPOption
+func llb_ConstraintsOpt_SetHTTPOption(self C.uint64_t, arg0 C.uint64_t) {
+	recv, _ := rt.Get[pkg.ConstraintsOpt](uint64(self))
+	go_arg0, _ := rt.Get[*pkg.HTTPInfo](uint64(arg0))
+	recv.SetHTTPOption(go_arg0)
+}
+
+//export llb_ConstraintsOpt_SetImageBlobOption
+func llb_ConstraintsOpt_SetImageBlobOption(self C.uint64_t, arg0 C.uint64_t) {
+	recv, _ := rt.Get[pkg.ConstraintsOpt](uint64(self))
+	go_arg0, _ := rt.Get[*pkg.ImageBlobInfo](uint64(arg0))
+	recv.SetImageBlobOption(go_arg0)
+}
+
+//export llb_ConstraintsOpt_SetImageOption
+func llb_ConstraintsOpt_SetImageOption(self C.uint64_t, arg0 C.uint64_t) {
+	recv, _ := rt.Get[pkg.ConstraintsOpt](uint64(self))
+	go_arg0, _ := rt.Get[*pkg.ImageInfo](uint64(arg0))
+	recv.SetImageOption(go_arg0)
+}
+
+//export llb_ConstraintsOpt_SetLocalOption
+func llb_ConstraintsOpt_SetLocalOption(self C.uint64_t, arg0 C.uint64_t) {
+	recv, _ := rt.Get[pkg.ConstraintsOpt](uint64(self))
+	go_arg0, _ := rt.Get[*pkg.LocalInfo](uint64(arg0))
+	recv.SetLocalOption(go_arg0)
+}
+
+//export llb_ConstraintsOpt_SetOCILayoutOption
+func llb_ConstraintsOpt_SetOCILayoutOption(self C.uint64_t, arg0 C.uint64_t) {
+	recv, _ := rt.Get[pkg.ConstraintsOpt](uint64(self))
+	go_arg0, _ := rt.Get[*pkg.OCILayoutInfo](uint64(arg0))
+	recv.SetOCILayoutOption(go_arg0)
+}
+
+//export llb_ConstraintsOpt_SetRunOption
+func llb_ConstraintsOpt_SetRunOption(self C.uint64_t, es C.uint64_t) {
+	recv, _ := rt.Get[pkg.ConstraintsOpt](uint64(self))
+	go_es, _ := rt.Get[*pkg.ExecInfo](uint64(es))
+	recv.SetRunOption(go_es)
+}
+
 //export llb_CpusetCpus
 func llb_CpusetCpus(cpus *C.char) C.uint64_t {
 	go_cpus := string(C.GoString(cpus))
@@ -175,6 +231,31 @@ func llb_OpMetadata_FromPB(self C.uint64_t, mpb C.uint64_t) {
 func llb_OpMetadata_ToPB(self C.uint64_t) C.uint64_t {
 	recv, _ := rt.Get[pkg.OpMetadata](uint64(self))
 	r0 := recv.ToPB()
+	return C.uint64_t(rt.Put(r0))
+}
+
+//export llb_Output_ToInput
+func llb_Output_ToInput(self C.uint64_t, arg0 C.uint64_t, arg1 C.uint64_t, outErr *C.uint64_t) C.uint64_t {
+	recv, _ := rt.Get[pkg.Output](uint64(self))
+	go_arg0, _ := rt.Get[context.Context](uint64(arg0))
+	go_arg1, _ := rt.Get[*pkg.Constraints](uint64(arg1))
+	r0, r1 := recv.ToInput(go_arg0, go_arg1)
+	if outErr != nil {
+		if r1 != nil {
+			*outErr = C.uint64_t(rt.Put(r1))
+		} else {
+			*outErr = 0
+		}
+	}
+	return C.uint64_t(rt.Put(r0))
+}
+
+//export llb_Output_Vertex
+func llb_Output_Vertex(self C.uint64_t, arg0 C.uint64_t, arg1 C.uint64_t) C.uint64_t {
+	recv, _ := rt.Get[pkg.Output](uint64(self))
+	go_arg0, _ := rt.Get[context.Context](uint64(arg0))
+	go_arg1, _ := rt.Get[*pkg.Constraints](uint64(arg1))
+	r0 := recv.Vertex(go_arg0, go_arg1)
 	return C.uint64_t(rt.Put(r0))
 }
 
@@ -717,6 +798,64 @@ func llb_State_WithValue(self C.uint64_t, k C.uint64_t, v C.uint64_t) C.uint64_t
 	go_v, _ := rt.Get[any](uint64(v))
 	r0 := recv.WithValue(go_k, go_v)
 	return C.uint64_t(rt.Put(r0))
+}
+
+//export llb_Vertex_Inputs
+func llb_Vertex_Inputs(self C.uint64_t) C.uint64_t {
+	recv, _ := rt.Get[pkg.Vertex](uint64(self))
+	r0 := recv.Inputs()
+	return C.uint64_t(rt.Put(r0))
+}
+
+//export llb_Vertex_Marshal
+func llb_Vertex_Marshal(self C.uint64_t, arg0 C.uint64_t, arg1 C.uint64_t, out1 *C.uint64_t, out2 *C.uint64_t, out3 *C.uint64_t, outErr *C.uint64_t) *C.char {
+	recv, _ := rt.Get[pkg.Vertex](uint64(self))
+	go_arg0, _ := rt.Get[context.Context](uint64(arg0))
+	go_arg1, _ := rt.Get[*pkg.Constraints](uint64(arg1))
+	r0, r1, r2, r3, r4 := recv.Marshal(go_arg0, go_arg1)
+	if outErr != nil {
+		if r4 != nil {
+			*outErr = C.uint64_t(rt.Put(r4))
+		} else {
+			*outErr = 0
+		}
+	}
+	if out1 != nil {
+		*out1 = C.uint64_t(rt.Put(r1))
+	}
+	if out2 != nil {
+		*out2 = C.uint64_t(rt.Put(r2))
+	}
+	if out3 != nil {
+		*out3 = C.uint64_t(rt.Put(r3))
+	}
+	return C.CString(string(r0))
+}
+
+//export llb_Vertex_Output
+func llb_Vertex_Output(self C.uint64_t) C.uint64_t {
+	recv, _ := rt.Get[pkg.Vertex](uint64(self))
+	r0 := recv.Output()
+	return C.uint64_t(rt.Put(r0))
+}
+
+//export llb_Vertex_Validate
+func llb_Vertex_Validate(self C.uint64_t, arg0 C.uint64_t, arg1 C.uint64_t, outErr *C.uint64_t) C.uint64_t {
+	recv, _ := rt.Get[pkg.Vertex](uint64(self))
+	go_arg0, _ := rt.Get[context.Context](uint64(arg0))
+	go_arg1, _ := rt.Get[*pkg.Constraints](uint64(arg1))
+	r0 := recv.Validate(go_arg0, go_arg1)
+	if outErr != nil {
+		if r0 != nil {
+			*outErr = C.uint64_t(rt.Put(r0))
+		} else {
+			*outErr = 0
+		}
+	}
+	if r0 != nil {
+		return C.uint64_t(rt.Put(r0))
+	}
+	return 0
 }
 
 //export llb_WithCaps

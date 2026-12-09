@@ -7,8 +7,10 @@ package main
 */
 import "C"
 import (
+	context "context"
 	rt "github.com/ep0ll/lumet/cabi/runtime"
 	pkg "github.com/moby/buildkit/client/llb/sourceresolver"
+	pb "github.com/moby/buildkit/solver/pb"
 	"unsafe"
 )
 
@@ -38,4 +40,21 @@ func llb_sourceresolver_Get_ResolverTypeOCILayout() C.int64_t {
 //export llb_sourceresolver_Get_ResolverTypeRegistry
 func llb_sourceresolver_Get_ResolverTypeRegistry() C.int64_t {
 	return C.int64_t(pkg.ResolverTypeRegistry)
+}
+
+//export llb_sourceresolver_MetaResolver_ResolveSourceMetadata
+func llb_sourceresolver_MetaResolver_ResolveSourceMetadata(self C.uint64_t, ctx C.uint64_t, op C.uint64_t, opt C.uint64_t, outErr *C.uint64_t) C.uint64_t {
+	recv, _ := rt.Get[pkg.MetaResolver](uint64(self))
+	go_ctx, _ := rt.Get[context.Context](uint64(ctx))
+	go_op, _ := rt.Get[*pb.SourceOp](uint64(op))
+	go_opt, _ := rt.Get[pkg.Opt](uint64(opt))
+	r0, r1 := recv.ResolveSourceMetadata(go_ctx, go_op, go_opt)
+	if outErr != nil {
+		if r1 != nil {
+			*outErr = C.uint64_t(rt.Put(r1))
+		} else {
+			*outErr = 0
+		}
+	}
+	return C.uint64_t(rt.Put(r0))
 }

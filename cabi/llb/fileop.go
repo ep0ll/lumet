@@ -53,6 +53,34 @@ func llb_ChownOpt_SetSymlinkOption(self C.uint64_t, si C.uint64_t) {
 	recv.SetSymlinkOption(go_si)
 }
 
+//export llb_ChownOption_SetCopyOption
+func llb_ChownOption_SetCopyOption(self C.uint64_t, arg0 C.uint64_t) {
+	recv, _ := rt.Get[pkg.ChownOption](uint64(self))
+	go_arg0, _ := rt.Get[*pkg.CopyInfo](uint64(arg0))
+	recv.SetCopyOption(go_arg0)
+}
+
+//export llb_ChownOption_SetMkdirOption
+func llb_ChownOption_SetMkdirOption(self C.uint64_t, arg0 C.uint64_t) {
+	recv, _ := rt.Get[pkg.ChownOption](uint64(self))
+	go_arg0, _ := rt.Get[*pkg.MkdirInfo](uint64(arg0))
+	recv.SetMkdirOption(go_arg0)
+}
+
+//export llb_ChownOption_SetMkfileOption
+func llb_ChownOption_SetMkfileOption(self C.uint64_t, arg0 C.uint64_t) {
+	recv, _ := rt.Get[pkg.ChownOption](uint64(self))
+	go_arg0, _ := rt.Get[*pkg.MkfileInfo](uint64(arg0))
+	recv.SetMkfileOption(go_arg0)
+}
+
+//export llb_ChownOption_SetSymlinkOption
+func llb_ChownOption_SetSymlinkOption(self C.uint64_t, arg0 C.uint64_t) {
+	recv, _ := rt.Get[pkg.ChownOption](uint64(self))
+	go_arg0, _ := rt.Get[*pkg.SymlinkInfo](uint64(arg0))
+	recv.SetSymlinkOption(go_arg0)
+}
+
 //export llb_Copy
 func llb_Copy(input C.uint64_t, src *C.char, dest *C.char, opts *C.uint64_t, optsLen C.int64_t) C.uint64_t {
 	go_input, _ := rt.Get[pkg.CopyInput](uint64(input))
@@ -75,6 +103,13 @@ func llb_CopyInfo_SetCopyOption(self C.uint64_t, mi2 C.uint64_t) {
 	recv, _ := rt.Get[*pkg.CopyInfo](uint64(self))
 	go_mi2, _ := rt.Get[*pkg.CopyInfo](uint64(mi2))
 	recv.SetCopyOption(go_mi2)
+}
+
+//export llb_CopyOption_SetCopyOption
+func llb_CopyOption_SetCopyOption(self C.uint64_t, arg0 C.uint64_t) {
+	recv, _ := rt.Get[pkg.CopyOption](uint64(self))
+	go_arg0, _ := rt.Get[*pkg.CopyInfo](uint64(arg0))
+	recv.SetCopyOption(go_arg0)
 }
 
 //export llb_CreatedTime_SetCopyOption
@@ -280,6 +315,13 @@ func llb_MkdirInfo_SetMkdirOption(self C.uint64_t, mi2 C.uint64_t) {
 	recv.SetMkdirOption(go_mi2)
 }
 
+//export llb_MkdirOption_SetMkdirOption
+func llb_MkdirOption_SetMkdirOption(self C.uint64_t, arg0 C.uint64_t) {
+	recv, _ := rt.Get[pkg.MkdirOption](uint64(self))
+	go_arg0, _ := rt.Get[*pkg.MkdirInfo](uint64(arg0))
+	recv.SetMkdirOption(go_arg0)
+}
+
 //export llb_Mkfile
 func llb_Mkfile(p *C.char, m C.uint32_t, dt unsafe.Pointer, dtLen C.int64_t, opts *C.uint64_t, optsLen C.int64_t) C.uint64_t {
 	go_p := string(C.GoString(p))
@@ -302,6 +344,13 @@ func llb_MkfileInfo_SetMkfileOption(self C.uint64_t, mi2 C.uint64_t) {
 	recv, _ := rt.Get[*pkg.MkfileInfo](uint64(self))
 	go_mi2, _ := rt.Get[*pkg.MkfileInfo](uint64(mi2))
 	recv.SetMkfileOption(go_mi2)
+}
+
+//export llb_MkfileOption_SetMkfileOption
+func llb_MkfileOption_SetMkfileOption(self C.uint64_t, arg0 C.uint64_t) {
+	recv, _ := rt.Get[pkg.MkfileOption](uint64(self))
+	go_arg0, _ := rt.Get[*pkg.MkfileInfo](uint64(arg0))
+	recv.SetMkfileOption(go_arg0)
 }
 
 //export llb_NewFileOp
@@ -335,6 +384,13 @@ func llb_RmInfo_SetRmOption(self C.uint64_t, mi2 C.uint64_t) {
 	recv.SetRmOption(go_mi2)
 }
 
+//export llb_RmOption_SetRmOption
+func llb_RmOption_SetRmOption(self C.uint64_t, arg0 C.uint64_t) {
+	recv, _ := rt.Get[pkg.RmOption](uint64(self))
+	go_arg0, _ := rt.Get[*pkg.RmInfo](uint64(arg0))
+	recv.SetRmOption(go_arg0)
+}
+
 //export llb_Symlink
 func llb_Symlink(oldpath *C.char, newpath *C.char, opts *C.uint64_t, optsLen C.int64_t) C.uint64_t {
 	go_oldpath := string(C.GoString(oldpath))
@@ -356,6 +412,13 @@ func llb_SymlinkInfo_SetSymlinkOption(self C.uint64_t, si2 C.uint64_t) {
 	recv, _ := rt.Get[*pkg.SymlinkInfo](uint64(self))
 	go_si2, _ := rt.Get[*pkg.SymlinkInfo](uint64(si2))
 	recv.SetSymlinkOption(go_si2)
+}
+
+//export llb_SymlinkOption_SetSymlinkOption
+func llb_SymlinkOption_SetSymlinkOption(self C.uint64_t, arg0 C.uint64_t) {
+	recv, _ := rt.Get[pkg.SymlinkOption](uint64(self))
+	go_arg0, _ := rt.Get[*pkg.SymlinkInfo](uint64(arg0))
+	recv.SetSymlinkOption(go_arg0)
 }
 
 //export llb_WithAllowNotFound

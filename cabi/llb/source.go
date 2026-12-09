@@ -65,6 +65,20 @@ func llb_AuthHeaderSecret(secretName *C.char) C.uint64_t {
 	return C.uint64_t(rt.Put(r0))
 }
 
+//export llb_AuthOption_SetGitOption
+func llb_AuthOption_SetGitOption(self C.uint64_t, arg0 C.uint64_t) {
+	recv, _ := rt.Get[pkg.AuthOption](uint64(self))
+	go_arg0, _ := rt.Get[*pkg.GitInfo](uint64(arg0))
+	recv.SetGitOption(go_arg0)
+}
+
+//export llb_AuthOption_SetHTTPOption
+func llb_AuthOption_SetHTTPOption(self C.uint64_t, arg0 C.uint64_t) {
+	recv, _ := rt.Get[pkg.AuthOption](uint64(self))
+	go_arg0, _ := rt.Get[*pkg.HTTPInfo](uint64(arg0))
+	recv.SetHTTPOption(go_arg0)
+}
+
 //export llb_AuthTokenSecret
 func llb_AuthTokenSecret(v *C.char) C.uint64_t {
 	go_v := string(C.GoString(v))
@@ -107,6 +121,20 @@ func llb_ExcludePatterns(p C.uint64_t) C.uint64_t {
 	go_p, _ := rt.Get[[]string](uint64(p))
 	r0 := pkg.ExcludePatterns(go_p)
 	return C.uint64_t(rt.Put(r0))
+}
+
+//export llb_FileInfoOption_SetHTTPOption
+func llb_FileInfoOption_SetHTTPOption(self C.uint64_t, arg0 C.uint64_t) {
+	recv, _ := rt.Get[pkg.FileInfoOption](uint64(self))
+	go_arg0, _ := rt.Get[*pkg.HTTPInfo](uint64(arg0))
+	recv.SetHTTPOption(go_arg0)
+}
+
+//export llb_FileInfoOption_SetImageBlobOption
+func llb_FileInfoOption_SetImageBlobOption(self C.uint64_t, arg0 C.uint64_t) {
+	recv, _ := rt.Get[pkg.FileInfoOption](uint64(self))
+	go_arg0, _ := rt.Get[*pkg.ImageBlobInfo](uint64(arg0))
+	recv.SetImageBlobOption(go_arg0)
 }
 
 //export llb_Filename
@@ -152,6 +180,13 @@ func llb_GitBundleOCIStore(sessionID *C.char, storeID *C.char) C.uint64_t {
 	go_storeID := string(C.GoString(storeID))
 	r0 := pkg.GitBundleOCIStore(go_sessionID, go_storeID)
 	return C.uint64_t(rt.Put(r0))
+}
+
+//export llb_GitBundleOption_SetGitBundleOption
+func llb_GitBundleOption_SetGitBundleOption(self C.uint64_t, arg0 C.uint64_t) {
+	recv, _ := rt.Get[pkg.GitBundleOption](uint64(self))
+	go_arg0, _ := rt.Get[*pkg.GitBundleInfo](uint64(arg0))
+	recv.SetGitBundleOption(go_arg0)
 }
 
 //export llb_GitBundleURL
@@ -208,6 +243,13 @@ func llb_GitMTimeCommit() C.uint64_t {
 	return C.uint64_t(rt.Put(r0))
 }
 
+//export llb_GitOption_SetGitOption
+func llb_GitOption_SetGitOption(self C.uint64_t, arg0 C.uint64_t) {
+	recv, _ := rt.Get[pkg.GitOption](uint64(self))
+	go_arg0, _ := rt.Get[*pkg.GitInfo](uint64(arg0))
+	recv.SetGitOption(go_arg0)
+}
+
 //export llb_GitRef
 func llb_GitRef(v *C.char) C.uint64_t {
 	go_v := string(C.GoString(v))
@@ -241,6 +283,13 @@ func llb_HTTP(url *C.char, opts *C.uint64_t, optsLen C.int64_t) C.uint64_t {
 	}
 	r0 := pkg.HTTP(go_url, go_opts...)
 	return C.uint64_t(rt.Put(r0))
+}
+
+//export llb_HTTPOption_SetHTTPOption
+func llb_HTTPOption_SetHTTPOption(self C.uint64_t, arg0 C.uint64_t) {
+	recv, _ := rt.Get[pkg.HTTPOption](uint64(self))
+	go_arg0, _ := rt.Get[*pkg.HTTPInfo](uint64(arg0))
+	recv.SetHTTPOption(go_arg0)
 }
 
 //export llb_Header
@@ -288,6 +337,20 @@ func llb_ImageBlobOCIStore(sessionID *C.char, storeID *C.char) C.uint64_t {
 	return C.uint64_t(rt.Put(r0))
 }
 
+//export llb_ImageBlobOption_SetImageBlobOption
+func llb_ImageBlobOption_SetImageBlobOption(self C.uint64_t, arg0 C.uint64_t) {
+	recv, _ := rt.Get[pkg.ImageBlobOption](uint64(self))
+	go_arg0, _ := rt.Get[*pkg.ImageBlobInfo](uint64(arg0))
+	recv.SetImageBlobOption(go_arg0)
+}
+
+//export llb_ImageOption_SetImageOption
+func llb_ImageOption_SetImageOption(self C.uint64_t, arg0 C.uint64_t) {
+	recv, _ := rt.Get[pkg.ImageOption](uint64(self))
+	go_arg0, _ := rt.Get[*pkg.ImageInfo](uint64(arg0))
+	recv.SetImageOption(go_arg0)
+}
+
 //export llb_IncludePatterns
 func llb_IncludePatterns(p C.uint64_t) C.uint64_t {
 	go_p, _ := rt.Get[[]string](uint64(p))
@@ -321,6 +384,13 @@ func llb_Local(name *C.char, opts *C.uint64_t, optsLen C.int64_t) C.uint64_t {
 	}
 	r0 := pkg.Local(go_name, go_opts...)
 	return C.uint64_t(rt.Put(r0))
+}
+
+//export llb_LocalOption_SetLocalOption
+func llb_LocalOption_SetLocalOption(self C.uint64_t, arg0 C.uint64_t) {
+	recv, _ := rt.Get[pkg.LocalOption](uint64(self))
+	go_arg0, _ := rt.Get[*pkg.LocalInfo](uint64(arg0))
+	recv.SetLocalOption(go_arg0)
 }
 
 //export llb_MetadataOnlyTransfer
@@ -388,6 +458,13 @@ func llb_OCILayoutBlob(ref *C.char, opts *C.uint64_t, optsLen C.int64_t) C.uint6
 	}
 	r0 := pkg.OCILayoutBlob(go_ref, go_opts...)
 	return C.uint64_t(rt.Put(r0))
+}
+
+//export llb_OCILayoutOption_SetOCILayoutOption
+func llb_OCILayoutOption_SetOCILayoutOption(self C.uint64_t, arg0 C.uint64_t) {
+	recv, _ := rt.Get[pkg.OCILayoutOption](uint64(self))
+	go_arg0, _ := rt.Get[*pkg.OCILayoutInfo](uint64(arg0))
+	recv.SetOCILayoutOption(go_arg0)
 }
 
 //export llb_OCIStore

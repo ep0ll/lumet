@@ -276,6 +276,13 @@ func llb_CDIDeviceName(name *C.char) C.uint64_t {
 	return C.uint64_t(rt.Put(r0))
 }
 
+//export llb_CDIDeviceOption_SetCDIDeviceOption
+func llb_CDIDeviceOption_SetCDIDeviceOption(self C.uint64_t, arg0 C.uint64_t) {
+	recv, _ := rt.Get[pkg.CDIDeviceOption](uint64(self))
+	go_arg0, _ := rt.Get[*pkg.CDIDeviceInfo](uint64(arg0))
+	recv.SetCDIDeviceOption(go_arg0)
+}
+
 //export llb_ContentCache
 func llb_ContentCache(cache C.int64_t) C.uint64_t {
 	go_cache := pkg.MountContentCache(cache)
@@ -414,11 +421,25 @@ func llb_ReadonlyRootFS() C.uint64_t {
 	return C.uint64_t(rt.Put(r0))
 }
 
+//export llb_RunOption_SetRunOption
+func llb_RunOption_SetRunOption(self C.uint64_t, es C.uint64_t) {
+	recv, _ := rt.Get[pkg.RunOption](uint64(self))
+	go_es, _ := rt.Get[*pkg.ExecInfo](uint64(es))
+	recv.SetRunOption(go_es)
+}
+
 //export llb_SSHID
 func llb_SSHID(id *C.char) C.uint64_t {
 	go_id := string(C.GoString(id))
 	r0 := pkg.SSHID(go_id)
 	return C.uint64_t(rt.Put(r0))
+}
+
+//export llb_SSHOption_SetSSHOption
+func llb_SSHOption_SetSSHOption(self C.uint64_t, arg0 C.uint64_t) {
+	recv, _ := rt.Get[pkg.SSHOption](uint64(self))
+	go_arg0, _ := rt.Get[*pkg.SSHInfo](uint64(arg0))
+	recv.SetSSHOption(go_arg0)
 }
 
 //export llb_SSHSocketOpt
@@ -466,6 +487,13 @@ func llb_SecretID(id *C.char) C.uint64_t {
 	go_id := string(C.GoString(id))
 	r0 := pkg.SecretID(go_id)
 	return C.uint64_t(rt.Put(r0))
+}
+
+//export llb_SecretOption_SetSecretOption
+func llb_SecretOption_SetSecretOption(self C.uint64_t, arg0 C.uint64_t) {
+	recv, _ := rt.Get[pkg.SecretOption](uint64(self))
+	go_arg0, _ := rt.Get[*pkg.SecretInfo](uint64(arg0))
+	recv.SetSecretOption(go_arg0)
 }
 
 //export llb_Shlex
@@ -516,6 +544,13 @@ func llb_Tmpfs(opts *C.uint64_t, optsLen C.int64_t) C.uint64_t {
 	}
 	r0 := pkg.Tmpfs(go_opts...)
 	return C.uint64_t(rt.Put(r0))
+}
+
+//export llb_TmpfsOption_SetTmpfsOption
+func llb_TmpfsOption_SetTmpfsOption(self C.uint64_t, arg0 C.uint64_t) {
+	recv, _ := rt.Get[pkg.TmpfsOption](uint64(self))
+	go_arg0, _ := rt.Get[*pkg.TmpfsInfo](uint64(arg0))
+	recv.SetTmpfsOption(go_arg0)
 }
 
 //export llb_TmpfsSize

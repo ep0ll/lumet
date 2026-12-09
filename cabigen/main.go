@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"go/ast"
 	"go/format"
+	"go/token"
 	"go/types"
 	"os"
 	"path/filepath"
@@ -339,7 +340,6 @@ func main() {
 		panic(err)
 	}
 
-	mods := make(map[string][]FileSpec)
 	for _, p := range pkgs {
 		if len(p.Errors) > 0 {
 			fmt.Fprintf(os.Stderr, "package %s errors: %v\n", p.PkgPath, p.Errors)
@@ -430,6 +430,52 @@ func main() {
 				}
 			}
 
+			// Methods declared by exported interfaces do not appear as FuncDecls.
+			// They are nevertheless part of the public API and must be callable
+			// through an opaque handle from C/Rust.
+			for _, decl := range file.Decls {
+				gd, ok := decl.(*ast.GenDecl)
+				if !ok || gd.Tok != token.TYPE {
+					continue
+				}
+				for _, declSpec := range gd.Specs {
+					ts, ok := declSpec.(*ast.TypeSpec)
+					if !ok || !ts.Name.IsExported() {
+						continue
+					}
+					obj := p.TypesInfo.Defs[ts.Name]
+					named, ok := obj.Type().(*types.Named)
+					if !ok {
+						continue
+					}
+					iface, ok := named.Underlying().(*types.Interface)
+					if !ok {
+						continue
+					}
+					iface = iface.Complete()
+					for i := 0; i < iface.NumMethods(); i++ {
+						method := iface.Method(i)
+						if !method.Exported() {
+							continue
+						}
+						fn, ok := method.Type().(*types.Signature)
+						if !ok || fn.TypeParams().Len() > 0 {
+							continue
+						}
+						fs, ok := buildFuncSpec(prefix, p.Name, &ast.FuncDecl{Name: ast.NewIdent(method.Name())}, fn, imports)
+						if !ok {
+							continue
+						}
+						fs.IsMethod = true
+						fs.RecvType = named.Obj().Name()
+						fs.RecvGoType = qualifyType(named, p.Name, "pkg", imports)
+						fs.CName = fmt.Sprintf("%s_%s_%s", prefix, fs.RecvType, method.Name())
+						fs.GoCall = "recv." + method.Name()
+						spec.Funcs = append(spec.Funcs, fs)
+					}
+				}
+			}
+
 			for alias, path := range imports {
 				spec.Imports = append(spec.Imports, ImportSpec{Alias: alias, Path: path})
 			}
@@ -455,12 +501,8 @@ func main() {
 			if err := os.WriteFile(outPath, formatted, 0o644); err != nil {
 				panic(err)
 			}
-			mods[p.Name] = append(mods[p.Name], spec)
 			fmt.Printf("Generated %s (%d funcs, %d vars)\n", outPath, len(spec.Funcs), len(spec.Vars))
 		}
-	}
-	if err := generateRustCrate(*outDir, mods); err != nil {
-		panic(err)
 	}
 }
 
@@ -529,7 +571,7 @@ func buildFuncSpec(prefix, pkgName string, fn *ast.FuncDecl, sig *types.Signatur
 	for i := 0; i < results.Len(); i++ {
 		v := results.At(i)
 		t := v.Type()
-		if t.String() == "error" && i == results.Len()-1 {
+		if i == results.Len()-1 && isErrorType(t) {
 			fs.HasError = true
 			fs.Returns = append(fs.Returns, ReturnSpec{CType: "C.uint64_t", GoType: "error", Kind: "error"})
 			continue
@@ -546,6 +588,18 @@ func buildFuncSpec(prefix, pkgName string, fn *ast.FuncDecl, sig *types.Signatur
 
 	return fs, true
 }
+
+// isErrorType deliberately uses the type checker rather than Type.String.
+// The latter only recognizes the predeclared error interface and misses named
+// error types (and aliases) that are valid Go error returns.
+func isErrorType(t types.Type) bool {
+	if b, ok := t.(*types.Named); ok && b.Obj().Name() == "error" && b.Obj().Pkg() == nil {
+		return true
+	}
+	return types.Implements(t, errorType)
+}
+
+var errorType = types.Universe.Lookup("error").Type().Underlying().(*types.Interface)
 
 func hasUnexportedPkgType(goType string) bool {
 	if !strings.Contains(goType, "pkg.") {

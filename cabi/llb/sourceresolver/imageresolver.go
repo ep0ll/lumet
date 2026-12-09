@@ -7,6 +7,7 @@ package main
 */
 import "C"
 import (
+	context "context"
 	rt "github.com/ep0ll/lumet/cabi/runtime"
 	pkg "github.com/moby/buildkit/client/llb/sourceresolver"
 	"unsafe"
@@ -14,6 +15,29 @@ import (
 
 var _ = unsafe.Pointer(nil)
 var _ = rt.Free
+
+//export llb_sourceresolver_ImageMetaResolver_ResolveImageConfig
+func llb_sourceresolver_ImageMetaResolver_ResolveImageConfig(self C.uint64_t, ctx C.uint64_t, ref *C.char, opt C.uint64_t, out1 **C.char, out2 *C.uint64_t, outErr *C.uint64_t) *C.char {
+	recv, _ := rt.Get[pkg.ImageMetaResolver](uint64(self))
+	go_ctx, _ := rt.Get[context.Context](uint64(ctx))
+	go_ref := string(C.GoString(ref))
+	go_opt, _ := rt.Get[pkg.Opt](uint64(opt))
+	r0, r1, r2, r3 := recv.ResolveImageConfig(go_ctx, go_ref, go_opt)
+	if outErr != nil {
+		if r3 != nil {
+			*outErr = C.uint64_t(rt.Put(r3))
+		} else {
+			*outErr = 0
+		}
+	}
+	if out1 != nil {
+		*out1 = C.CString(string(r1))
+	}
+	if out2 != nil {
+		*out2 = C.uint64_t(rt.Put(r2))
+	}
+	return C.CString(string(r0))
+}
 
 //export llb_sourceresolver_NewImageMetaResolver
 func llb_sourceresolver_NewImageMetaResolver(mr C.uint64_t) C.uint64_t {
