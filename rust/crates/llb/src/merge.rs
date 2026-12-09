@@ -18,7 +18,14 @@ pub fn new_merge(inputs: &[State], c_: &Constraints) -> Result<MergeOp> {
     MergeOp::wrap(unsafe { m::llb_NewMerge(state_slice(inputs)?.id(), c_.id()) })
 }
 pub fn merge(inputs: &[State], opts: &[ConstraintsOpt]) -> Result<State> {
-    let o = ids(opts); let (p, n) = sl(&o);
+    let o = ids(opts);
+    let (p, n) = sl(&o);
     State::wrap(unsafe { m::llb_Merge(state_slice(inputs)?.id(), p, n) })
 }
-vertex_impl!(MergeOp, m::llb_MergeOp_Output, m::llb_MergeOp_Inputs, m::llb_MergeOp_Validate, m::llb_MergeOp_Marshal);
+vertex_impl!(
+    MergeOp,
+    m::llb_MergeOp_Output,
+    m::llb_MergeOp_Inputs,
+    m::llb_MergeOp_Validate,
+    m::llb_MergeOp_Marshal
+);

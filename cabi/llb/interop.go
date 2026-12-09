@@ -32,7 +32,10 @@ func llb_Definition_Bytes(def C.uint64_t, outLen *C.int64_t, outErr *C.uint64_t)
 	if !ok || d == nil {
 		return fail(errors.New("llb_Definition_Bytes: handle is not an *llb.Definition"))
 	}
-	data, err := proto.Marshal(d.ToPB())
+	// Keep the wire representation stable across Go processes. The generated
+	// vtprotobuf Marshal method iterates maps in Go's deliberately randomized
+	// map order, which would make a cross-language ABI impossible to compare.
+	data, err := proto.MarshalOptions{Deterministic: true}.Marshal(d.ToPB())
 	if err != nil {
 		return fail(err)
 	}

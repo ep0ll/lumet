@@ -7,8 +7,12 @@ use crate::support::*;
 handle_types!(AsyncFn);
 
 /// Run a blocking ABI call on tokio's blocking pool.
-pub async fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T> + Send + 'static) -> Result<T> {
-    tokio::task::spawn_blocking(f).await.map_err(|e| Error(e.to_string()))?
+pub async fn blocking<T: Send + 'static>(
+    f: impl FnOnce() -> Result<T> + Send + 'static,
+) -> Result<T> {
+    tokio::task::spawn_blocking(f)
+        .await
+        .map_err(|e| Error(e.to_string()))?
 }
 
 impl State {

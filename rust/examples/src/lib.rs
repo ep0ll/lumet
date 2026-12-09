@@ -1,5 +1,4 @@
 use llb::{ConstraintsOpt, Error, Result, RunOption, State};
-use prost::Message;
 use std::io::{self, Write};
 
 pub const GO_PATH: &str = "/go";
@@ -72,7 +71,7 @@ pub fn marshal_to_stdout(state: &State, platform: bool) -> Result<()> {
         Vec::new()
     };
     let definition = runtime.block_on(state.marshal(&constraints))?;
-    let protobuf = runtime.block_on(definition.to_pb())?.encode_to_vec();
+    let protobuf = runtime.block_on(definition.to_bytes())?;
     io::stdout()
         .write_all(&protobuf)
         .map_err(|e| Error(e.to_string()))
@@ -84,7 +83,7 @@ pub fn marshal_to_stdout_with(options: &[ConstraintsOpt], state: &State) -> Resu
         .build()
         .map_err(|e| Error(e.to_string()))?;
     let definition = runtime.block_on(state.marshal(options))?;
-    let protobuf = runtime.block_on(definition.to_pb())?.encode_to_vec();
+    let protobuf = runtime.block_on(definition.to_bytes())?;
     io::stdout()
         .write_all(&protobuf)
         .map_err(|e| Error(e.to_string()))

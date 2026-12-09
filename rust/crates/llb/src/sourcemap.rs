@@ -6,10 +6,21 @@ use crate::support::*;
 
 handle_types!(SourceMap);
 
-pub fn new_source_map(st: Option<&State>, filename: &str, lang: &str, data: &[u8]) -> Result<SourceMap> {
+pub fn new_source_map(
+    st: Option<&State>,
+    filename: &str,
+    lang: &str,
+    data: &[u8],
+) -> Result<SourceMap> {
     let (f, l) = (c(filename)?, c(lang)?);
     SourceMap::wrap(unsafe {
-        m::llb_NewSourceMap(st.map_or(0, |s| s.id()), cp(&f), cp(&l), data.as_ptr().cast(), data.len() as i64)
+        m::llb_NewSourceMap(
+            st.map_or(0, |s| s.id()),
+            cp(&f),
+            cp(&l),
+            data.as_ptr().cast(),
+            data.len() as i64,
+        )
     })
 }
 impl SourceMap {

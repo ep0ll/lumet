@@ -25,7 +25,6 @@ pub mod source;
 pub mod sourcemap;
 pub mod state;
 
-pub use support::{Error, Handle, Raw, Result, Runtime, LLB};
 pub use definition::*;
 pub use diff::*;
 pub use exec::*;
@@ -39,3 +38,4 @@ pub use resolver::*;
 pub use source::*;
 pub use sourcemap::*;
 pub use state::*;
+pub use support::{Error, Handle, Raw, Result, Runtime, LLB};

@@ -47,6 +47,9 @@ generate-cabi:
 	go build -buildmode=c-shared -o $(CABI_DIR)/build/libllb_llbbuild.dylib ./cabi/llb/llbbuild
 	go build -buildmode=c-shared -o $(CABI_DIR)/build/libllb_sourceresolver.dylib ./cabi/llb/sourceresolver
 
+test-rust-llb-parity: generate-cabi
+	DYLD_LIBRARY_PATH=$(CURDIR)/$(CABI_DIR)/build LD_LIBRARY_PATH=$(CURDIR)/$(CABI_DIR)/build cargo test --manifest-path rust/Cargo.toml -p llb-examples --test llb_parity --offline
+
 generate-rust: generate-cabi
 	cd $(CABI_DIR)/rust && cargo check
 

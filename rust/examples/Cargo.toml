@@ -11,6 +11,7 @@ path = "src/lib.rs"
 llb = { path = "../crates/llb" }
 llbbuild = { path = "../crates/llbbuild" }
 prost.workspace = true
+solver.workspace = true
 tokio.workspace = true
 
 [[bin]]
