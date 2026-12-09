@@ -340,6 +340,7 @@ func main() {
 		panic(err)
 	}
 
+	mods := make(map[string][]FileSpec)
 	for _, p := range pkgs {
 		if len(p.Errors) > 0 {
 			fmt.Fprintf(os.Stderr, "package %s errors: %v\n", p.PkgPath, p.Errors)
@@ -501,8 +502,12 @@ func main() {
 			if err := os.WriteFile(outPath, formatted, 0o644); err != nil {
 				panic(err)
 			}
+			mods[p.Name] = append(mods[p.Name], spec)
 			fmt.Printf("Generated %s (%d funcs, %d vars)\n", outPath, len(spec.Funcs), len(spec.Vars))
 		}
+	}
+	if err := generateRustCrate(*outDir, mods); err != nil {
+		panic(err)
 	}
 }
 

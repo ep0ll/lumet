@@ -1,0 +1,51 @@
+//! Generated ABI declarations for the corresponding Go source file.
+use super::{c_char, c_void, Handle};
+
+unsafe extern "C" {
+    pub fn llb_ChmodOpt_SetCopyOption(self_: u64, mi: u64) -> u64;
+    pub fn llb_ChownOpt_SetCopyOption(self_: u64, mi: u64) -> u64;
+    pub fn llb_ChownOpt_SetMkdirOption(self_: u64, mi: u64) -> u64;
+    pub fn llb_ChownOpt_SetMkfileOption(self_: u64, mi: u64) -> u64;
+    pub fn llb_ChownOpt_SetSymlinkOption(self_: u64, si: u64) -> u64;
+    pub fn llb_ChownOption_SetCopyOption(self_: u64, arg0: u64) -> u64;
+    pub fn llb_ChownOption_SetMkdirOption(self_: u64, arg0: u64) -> u64;
+    pub fn llb_ChownOption_SetMkfileOption(self_: u64, arg0: u64) -> u64;
+    pub fn llb_ChownOption_SetSymlinkOption(self_: u64, arg0: u64) -> u64;
+    pub fn llb_Copy(input: u64, src: *mut c_char, dest: *mut c_char, opts: *const u64, optsLen: i64) -> u64;
+    pub fn llb_CopyInfo_SetCopyOption(self_: u64, mi2: u64) -> u64;
+    pub fn llb_CopyOption_SetCopyOption(self_: u64, arg0: u64) -> u64;
+    pub fn llb_CreatedTime_SetCopyOption(self_: u64, mi: u64) -> u64;
+    pub fn llb_CreatedTime_SetMkdirOption(self_: u64, mi: u64) -> u64;
+    pub fn llb_CreatedTime_SetMkfileOption(self_: u64, mi: u64) -> u64;
+    pub fn llb_CreatedTime_SetSymlinkOption(self_: u64, si: u64) -> u64;
+    pub fn llb_FileAction_Copy(self_: u64, input: u64, src: *mut c_char, dest: *mut c_char, opt: *const u64, optLen: i64) -> u64;
+    pub fn llb_FileAction_Mkdir(self_: u64, p: *mut c_char, m: u64, opt: *const u64, optLen: i64) -> u64;
+    pub fn llb_FileAction_Mkfile(self_: u64, p: *mut c_char, m: u64, dt: *const c_void, dtLen: i64, opt: *const u64, optLen: i64) -> u64;
+    pub fn llb_FileAction_Rm(self_: u64, p: *mut c_char, opt: *const u64, optLen: i64) -> u64;
+    pub fn llb_FileAction_Symlink(self_: u64, oldpath: *mut c_char, newpath: *mut c_char, opt: *const u64, optLen: i64) -> u64;
+    pub fn llb_FileAction_WithState(self_: u64, s: u64) -> u64;
+    pub fn llb_FileOp_Inputs(self_: u64) -> u64;
+    pub fn llb_FileOp_Marshal(self_: u64, ctx: u64, c: u64, out1: *mut u64, out2: *mut u64, out3: *mut u64, outErr: *mut u64) -> *mut c_char;
+    pub fn llb_FileOp_Output(self_: u64) -> u64;
+    pub fn llb_FileOp_Validate(self_: u64, arg0: u64, arg1: u64, outErr: *mut u64) -> u64;
+    pub fn llb_Mkdir(p: *mut c_char, m: u64, opt: *const u64, optLen: i64) -> u64;
+    pub fn llb_MkdirInfo_SetMkdirOption(self_: u64, mi2: u64) -> u64;
+    pub fn llb_MkdirOption_SetMkdirOption(self_: u64, arg0: u64) -> u64;
+    pub fn llb_Mkfile(p: *mut c_char, m: u64, dt: *const c_void, dtLen: i64, opts: *const u64, optsLen: i64) -> u64;
+    pub fn llb_MkfileInfo_SetMkfileOption(self_: u64, mi2: u64) -> u64;
+    pub fn llb_MkfileOption_SetMkfileOption(self_: u64, arg0: u64) -> u64;
+    pub fn llb_NewFileOp(s: u64, action: u64, c: u64) -> u64;
+    pub fn llb_Rm(p: *mut c_char, opts: *const u64, optsLen: i64) -> u64;
+    pub fn llb_RmInfo_SetRmOption(self_: u64, mi2: u64) -> u64;
+    pub fn llb_RmOption_SetRmOption(self_: u64, arg0: u64) -> u64;
+    pub fn llb_Symlink(oldpath: *mut c_char, newpath: *mut c_char, opts: *const u64, optsLen: i64) -> u64;
+    pub fn llb_SymlinkInfo_SetSymlinkOption(self_: u64, si2: u64) -> u64;
+    pub fn llb_SymlinkOption_SetSymlinkOption(self_: u64, arg0: u64) -> u64;
+    pub fn llb_WithAllowNotFound(b: bool) -> u64;
+    pub fn llb_WithAllowWildcard(b: bool) -> u64;
+    pub fn llb_WithCreatedTime(t: u64) -> u64;
+    pub fn llb_WithExcludePatterns(patterns: u64) -> u64;
+    pub fn llb_WithParents(b: bool) -> u64;
+    pub fn llb_WithUIDGID(uid: i64, gid: i64) -> u64;
+    pub fn llb_WithUser(name: *mut c_char) -> u64;
+}
