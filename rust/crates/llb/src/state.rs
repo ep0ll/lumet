@@ -24,6 +24,30 @@ convert!(ConstraintsOpt => ImageOption, ImageBlobOption, GitOption, LocalOption,
 
 pub type Opts<'a> = &'a [ConstraintsOpt];
 
+/// Construct an OCI platform handle for APIs which require the OCI image-spec
+/// representation (for example `llb.Platform` and
+/// `imagemetaresolver.WithDefaultPlatform`).
+pub fn new_platform(
+    os: &str,
+    architecture: &str,
+    variant: &str,
+    os_version: &str,
+    os_features: &[String],
+) -> Result<PlatformHandle> {
+    let (os, architecture, variant, os_version) =
+        (c(os)?, c(architecture)?, c(variant)?, c(os_version)?);
+    let features = string_slice(os_features)?;
+    PlatformHandle::wrap(unsafe {
+        sys::platform::llb_NewPlatform(
+            cp(&os),
+            cp(&architecture),
+            cp(&variant),
+            cp(&os_version),
+            features.id(),
+        )
+    })
+}
+
 pub fn new_state(o: Option<&Output>) -> Result<State> {
     State::wrap(unsafe { s::llb_NewState(o.map_or(0, |o| o.id())) })
 }
