@@ -89,6 +89,7 @@ pub mod passthrough;
 impl HandleValue for PassthroughOp { fn raw(&self) -> u64 { self.0.raw() } }
 pub mod resolver;
 pub mod source;
+pub mod platform;
 #[repr(transparent)] #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)] pub struct AuthOption(pub Handle);
 impl HandleValue for AuthOption { fn raw(&self) -> u64 { self.0.raw() } }
 #[repr(transparent)] #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)] pub struct FileInfoOption(pub Handle);
