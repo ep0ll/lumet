@@ -10,6 +10,7 @@ import (
 	rt "github.com/ep0ll/lumet/cabi/runtime"
 	pkg "github.com/moby/buildkit/client/llb"
 	pb "github.com/moby/buildkit/solver/pb"
+	"google.golang.org/protobuf/proto"
 	"unsafe"
 )
 
@@ -32,4 +33,21 @@ func llb_SourceMap_Location(self C.uint64_t, r C.uint64_t) C.uint64_t {
 	go_r, _ := rt.Get[[]*pb.Range](uint64(r))
 	r0 := recv.Location(go_r)
 	return C.uint64_t(rt.Put(r0))
+}
+
+
+//export llb_NewSourceMapRanges
+func llb_NewSourceMapRanges(data unsafe.Pointer, dataLen C.int64_t, outErr *C.uint64_t) C.uint64_t {
+	if outErr != nil {
+		*outErr = 0
+	}
+	raw := C.GoBytes(data, C.int(dataLen))
+	location := &pb.Location{}
+	if err := proto.Unmarshal(raw, location); err != nil {
+		if outErr != nil {
+			*outErr = C.uint64_t(rt.Put(err))
+		}
+		return 0
+	}
+	return C.uint64_t(rt.Put(location.Ranges))
 }
