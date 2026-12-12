@@ -46,7 +46,6 @@ import (
 
 	pkg "github.com/moby/buildkit/client/llb/sourceresolver"
 	"github.com/moby/buildkit/solver/pb"
-	spb "github.com/moby/buildkit/sourcepolicy/pb"
 	ocispecs "github.com/opencontainers/image-spec/specs-go/v1"
 	"google.golang.org/protobuf/proto"
 )
@@ -76,8 +75,13 @@ func (r *rustMetaResolver) ResolveSourceMetadata(
 	if r == nil || r.resolve == 0 {
 		return nil, errors.New("Rust MetaResolver callback is unavailable")
 	}
-	if err := ctx.Err(); err != nil {
-		return nil, err
+	if ctx != nil {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+	}
+	if op == nil {
+		return nil, errors.New("source operation is nil")
 	}
 
 	opBytes, err := proto.Marshal(op)
@@ -122,8 +126,10 @@ func (r *rustMetaResolver) ResolveSourceMetadata(
 		defer C.free(unsafe.Pointer(callbackError))
 	}
 
-	if err := ctx.Err(); err != nil {
-		return nil, err
+	if ctx != nil {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 	}
 	if status != 0 {
 		message := string(copyRustBuffer(callbackError, callbackErrorLen))
@@ -166,7 +172,7 @@ type rustResolverOpt struct {
 	SourcePolicies [][]byte                  `json:"sourcePolicies"`
 	ImageOpt       *rustResolverImageOpt     `json:"imageOpt,omitempty"`
 	OCILayoutOpt   *rustResolverOCILayoutOpt `json:"ociLayoutOpt,omitempty"`
-	GitOpt         *pkg.ResolveGitOpt        `json:"gitOpt,omitempty"`
+	GitOpt         *rustResolverGitOpt       `json:"gitOpt,omitempty"`
 	HTTPOpt        *rustResolverHTTPOpt      `json:"httpOpt,omitempty"`
 }
 
@@ -192,8 +198,12 @@ type rustResolverOCILayoutOpt struct {
 }
 
 type rustResolverImageConfigOptStore struct {
-	SessionID string `json:"sessionID,omitempty"`
-	StoreID   string `json:"storeID,omitempty"`
+	SessionID string `json:"sessionId,omitempty"`
+	StoreID   string `json:"storeId,omitempty"`
+}
+
+type rustResolverGitOpt struct {
+	ReturnObject bool `json:"returnObject,omitempty"`
 }
 
 type rustResolverHTTPOpt struct {
@@ -251,8 +261,7 @@ func marshalRustResolverOpt(opt pkg.Opt) ([]byte, error) {
 		}
 	}
 	if value := opt.GitOpt; value != nil {
-		copy := *value
-		wire.GitOpt = &copy
+		wire.GitOpt = &rustResolverGitOpt{ReturnObject: value.ReturnObject}
 	}
 	if value := opt.HTTPOpt; value != nil {
 		wire.HTTPOpt = &rustResolverHTTPOpt{}
@@ -268,14 +277,10 @@ func marshalRustResolverOpt(opt pkg.Opt) ([]byte, error) {
 }
 
 type rustMetaResponse struct {
-	Op    []byte                       `json:"op"`
-	Image *pkg.ResolveImageResponse    `json:"image,omitempty"`
-	Git   *pkg.ResolveGitResponse      `json:"git,omitempty"`
-	HTTP  *pkg.ResolveHTTPResponse     `json:"http,omitempty"`
+	Op    []byte                    `json:"op"`
+	Image *pkg.ResolveImageResponse `json:"image,omitempty"`
+	Git   *pkg.ResolveGitResponse   `json:"git,omitempty"`
+	HTTP  *pkg.ResolveHTTPResponse  `json:"http,omitempty"`
 }
 
 var _ pkg.MetaResolver = (*rustMetaResolver)(nil)
-
-// Keep the source-policy import explicit: it documents the protobuf wire type
-// used by Opt.SourcePolicies and catches incompatible BuildKit API changes.
-var _ *spb.Policy
