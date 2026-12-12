@@ -1034,10 +1034,49 @@ func qualifyType(t types.Type, pkgName, alias string, imports map[string]string)
 		if p.Name() == pkgName {
 			return alias
 		}
-		if imports != nil {
-			imports[p.Name()] = p.Path()
-		}
-		return p.Name()
+		return uniqueImportAlias(p.Name(), p.Path(), imports)
 	})
 	return s
+}
+
+// uniqueImportAlias preserves the conventional package name unless another
+// imported package already uses it. The gateway gRPC client imports both
+// frontend/gateway/pb and solver/pb, so aliases must be path-aware.
+func uniqueImportAlias(packageName, importPath string, imports map[string]string) string {
+	if imports == nil {
+		return packageName
+	}
+	for alias, existingPath := range imports {
+		if existingPath == importPath {
+			return alias
+		}
+	}
+	alias := packageName
+	if existingPath, used := imports[alias]; used && existingPath != importPath {
+		parts := strings.Split(importPath, "/")
+		for i := len(parts) - 2; i >= 0; i-- {
+			if parts[i] == "" {
+				continue
+			}
+			candidate := parts[i] + packageName
+			if parts[i][0] >= '0' && parts[i][0] <= '9' {
+				candidate = packageName + parts[i]
+			}
+			if existingPath, used := imports[candidate]; !used || existingPath == importPath {
+				alias = candidate
+				break
+			}
+		}
+		if existingPath, used := imports[alias]; used && existingPath != importPath {
+			for i := 2; ; i++ {
+				candidate := fmt.Sprintf("%s%d", packageName, i)
+				if existingPath, used := imports[candidate]; !used || existingPath == importPath {
+					alias = candidate
+					break
+				}
+			}
+		}
+	}
+	imports[alias] = importPath
+	return alias
 }
