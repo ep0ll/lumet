@@ -26,7 +26,6 @@ generate-starlark:
 	go run ./cli/starlarkgen -src . -pkg $(INSTRUCTIONS_PKG) -base $(INSTRUCTIONS_BASE) -out $(STARLARK_DIR)/instructions
 	go run ./cli/starlarkgen -src . -pkg $(CONTEXT_PKG) -base $(CONTEXT_BASE) -out $(STARLARK_DIR)/context
 
-generate-yaegi:
 
 generate-ant:
 	go run ./cli/antgen -src $(BUILDKIT_DIR) -pkg $(LLB_PKG) -base $(LLB_BASE) -out $(ANT_DIR)/llb
