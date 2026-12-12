@@ -9,18 +9,17 @@ CONTEXT_PKG ?= ./context/...
 CONTEXT_BASE ?= github.com/ep0ll/lumet/context
 
 STARLARK_DIR := ./starlark/gen
-YAEGI_DIR := ./yaegi/gen
 ANT_DIR := ./ant/gen
 CABI_DIR := ./cabi
 TS_DIR := ./ts/gen
 
 .PHONY: all build test clean tidy vendor \
-	generate generate-starlark generate-yaegi generate-ant generate-cabi generate-cabi-code generate-rust generate-ts \
+	generate generate-starlark generate-ant generate-cabi generate-cabi-code generate-rust generate-ts \
 	generate-llb generate-instructions generate-context
 
 all: build
 
-generate: generate-starlark generate-yaegi generate-ant generate-cabi generate-ts
+generate: generate-starlark generate-ant generate-cabi generate-ts
 
 generate-starlark:
 	go run ./cli/starlarkgen -src $(BUILDKIT_DIR) -pkg $(LLB_PKG) -base $(LLB_BASE) -out $(STARLARK_DIR)/llb
@@ -28,9 +27,6 @@ generate-starlark:
 	go run ./cli/starlarkgen -src . -pkg $(CONTEXT_PKG) -base $(CONTEXT_BASE) -out $(STARLARK_DIR)/context
 
 generate-yaegi:
-	go run ./cli/yaegigen -src $(BUILDKIT_DIR) -pkg $(LLB_PKG) -base $(LLB_BASE) -out $(YAEGI_DIR)/llb
-	go run ./cli/yaegigen -src . -pkg $(INSTRUCTIONS_PKG) -base $(INSTRUCTIONS_BASE) -out $(YAEGI_DIR)/instructions
-	go run ./cli/yaegigen -src . -pkg $(CONTEXT_PKG) -base $(CONTEXT_BASE) -out $(YAEGI_DIR)/context
 
 generate-ant:
 	go run ./cli/antgen -src $(BUILDKIT_DIR) -pkg $(LLB_PKG) -base $(LLB_BASE) -out $(ANT_DIR)/llb
@@ -60,24 +56,21 @@ generate-ts:
 
 generate-llb:
 	go run ./cli/starlarkgen -src $(BUILDKIT_DIR) -pkg $(LLB_PKG) -base $(LLB_BASE) -out $(STARLARK_DIR)/llb
-	go run ./cli/yaegigen -src $(BUILDKIT_DIR) -pkg $(LLB_PKG) -base $(LLB_BASE) -out $(YAEGI_DIR)/llb
 	go run ./cli/antgen -src $(BUILDKIT_DIR) -pkg $(LLB_PKG) -base $(LLB_BASE) -out $(ANT_DIR)/llb
 
 generate-instructions:
 	go run ./cli/starlarkgen -src . -pkg $(INSTRUCTIONS_PKG) -base $(INSTRUCTIONS_BASE) -out $(STARLARK_DIR)/instructions
-	go run ./cli/yaegigen -src . -pkg $(INSTRUCTIONS_PKG) -base $(INSTRUCTIONS_BASE) -out $(YAEGI_DIR)/instructions
 	go run ./cli/antgen -src . -pkg $(INSTRUCTIONS_PKG) -base $(INSTRUCTIONS_BASE) -out $(ANT_DIR)/instructions
 
 generate-context:
 	go run ./cli/starlarkgen -src . -pkg $(CONTEXT_PKG) -base $(CONTEXT_BASE) -out $(STARLARK_DIR)/context
-	go run ./cli/yaegigen -src . -pkg $(CONTEXT_PKG) -base $(CONTEXT_BASE) -out $(YAEGI_DIR)/context
 	go run ./cli/antgen -src . -pkg $(CONTEXT_PKG) -base $(CONTEXT_BASE) -out $(ANT_DIR)/context
 
 build:
 	go build ./...
 
 test:
-	go test -v ./starlarkrt/... ./starlarkgen/... ./starlark/gen/llb/... ./yaegigen/... ./yaegi/gen/llb/... ./antrt/... ./antgen/... ./ant/gen/llb/...
+	go test -v ./starlarkrt/... ./starlarkgen/... ./starlark/gen/llb/... ./antrt/... ./antgen/... ./ant/gen/llb/...
 
 tidy:
 	go mod tidy
@@ -86,4 +79,4 @@ vendor:
 	go mod vendor
 
 clean:
-	rm -rf $(STARLARK_DIR) $(YAEGI_DIR) $(ANT_DIR) $(CABI_DIR)/build $(CABI_DIR)/rust $(TS_DIR)
+	rm -rf $(STARLARK_DIR) $(ANT_DIR) $(CABI_DIR)/build $(CABI_DIR)/rust $(TS_DIR)

@@ -24,3 +24,13 @@ source through the Go module cache.
 
 Use [ep0ll/lumet-rs](https://github.com/ep0ll/lumet-rs) for the public Rust
 crates, Rust examples, and Rust integration tests.
+
+
+## Yaegi integration
+
+The Yaegi interpreter and its generated reflection exports live in
+[ep0ll/lumet-golang](https://github.com/ep0ll/lumet-golang). This repository
+continues to own the reusable BuildKit frontend helpers: `builder/`,
+`context/`, `frontend/`, `instructions/`, `sbom/`, and `solver/`.
+Those packages are ordinary Go APIs and are not coupled to Yaegi. The
+Yaegi repository consumes them as a Go module dependency.
