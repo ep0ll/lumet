@@ -24,3 +24,22 @@ func TestIsErrorType(t *testing.T) {
 		t.Fatal("string was incorrectly recognized as an error")
 	}
 }
+
+func TestUniqueImportAliasDisambiguatesPackageNames(t *testing.T) {
+	imports := make(map[string]string)
+	gatewayPB := "github.com/moby/buildkit/frontend/gateway/pb"
+	solverPB := "github.com/moby/buildkit/solver/pb"
+
+	if got := uniqueImportAlias("pb", gatewayPB, imports); got != "pb" {
+		t.Fatalf("first alias = %q, want %q", got, "pb")
+	}
+	if got := uniqueImportAlias("pb", solverPB, imports); got != "solverpb" {
+		t.Fatalf("second alias = %q, want %q", got, "solverpb")
+	}
+	if got := uniqueImportAlias("pb", solverPB, imports); got != "solverpb" {
+		t.Fatalf("reused alias = %q, want %q", got, "solverpb")
+	}
+	if len(imports) != 2 {
+		t.Fatalf("got %d imports, want 2: %#v", len(imports), imports)
+	}
+}
