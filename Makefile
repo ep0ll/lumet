@@ -15,7 +15,7 @@ CABI_DIR := ./cabi
 TS_DIR := ./ts/gen
 
 .PHONY: all build test clean tidy vendor \
-	generate generate-starlark generate-yaegi generate-ant generate-cabi generate-rust generate-ts \
+	generate generate-starlark generate-yaegi generate-ant generate-cabi generate-cabi-code generate-rust generate-ts \
 	generate-llb generate-instructions generate-context
 
 all: build
@@ -37,17 +37,19 @@ generate-ant:
 	go run ./cli/antgen -src . -pkg $(INSTRUCTIONS_PKG) -base $(INSTRUCTIONS_BASE) -out $(ANT_DIR)/instructions
 	go run ./cli/antgen -src . -pkg $(CONTEXT_PKG) -base $(CONTEXT_BASE) -out $(ANT_DIR)/context
 
-generate-cabi:
-	go run ./cabigen -src $(BUILDKIT_DIR)/client/llb -out $(CABI_DIR)
-	go run ./cabigen -src . -pkg $(INSTRUCTIONS_PKG) -out $(CABI_DIR)/instructions
-	go run ./cabigen -src . -pkg $(CONTEXT_PKG) -out $(CABI_DIR)/context
+generate-cabi: generate-cabi-code
 	mkdir -p $(CABI_DIR)/build
 	go build -buildmode=c-shared -o $(CABI_DIR)/build/libllb.dylib ./cabi/llb
 	go build -buildmode=c-shared -o $(CABI_DIR)/build/libllb_imagemetaresolver.dylib ./cabi/llb/imagemetaresolver
 	go build -buildmode=c-shared -o $(CABI_DIR)/build/libllb_llbbuild.dylib ./cabi/llb/llbbuild
 	go build -buildmode=c-shared -o $(CABI_DIR)/build/libllb_sourceresolver.dylib ./cabi/llb/sourceresolver
 
-generate-rust: generate-cabi
+generate-cabi-code:
+	go run ./cabigen -src $(BUILDKIT_DIR)/client/llb -out $(CABI_DIR)
+	go run ./cabigen -src . -pkg $(INSTRUCTIONS_PKG) -out $(CABI_DIR)/instructions
+	go run ./cabigen -src . -pkg $(CONTEXT_PKG) -out $(CABI_DIR)/context
+
+generate-rust: generate-cabi-code
 	go run ./cabigen -src $(BUILDKIT_DIR)/client/llb -out $(CABI_DIR) -rust-out $(CABI_DIR)
 	./scripts/build-rust-bundle.sh
 
