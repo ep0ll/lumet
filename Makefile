@@ -1,6 +1,8 @@
 BUILDKIT_DIR ?= ../buildkit
 LLB_PKG ?= ./client/llb/...
 LLB_BASE ?= github.com/moby/buildkit/client/llb
+GRPCCLIENT_PKG ?= ./...
+GRPCCLIENT_DIR ?= $(BUILDKIT_DIR)/frontend/gateway/grpcclient
 
 INSTRUCTIONS_PKG ?= ./instructions/...
 INSTRUCTIONS_BASE ?= github.com/ep0ll/lumet/instructions
@@ -27,10 +29,12 @@ generate-cabi: generate-cabi-code
 
 generate-cabi-code:
 	go run ./cabigen -src $(BUILDKIT_DIR)/client/llb -out $(CABI_DIR)
+	go run ./cabigen -src $(GRPCCLIENT_DIR) -pkg $(GRPCCLIENT_PKG) -out $(CABI_DIR)
 	go run ./cabigen -src . -pkg $(INSTRUCTIONS_PKG) -out $(CABI_DIR)/instructions
 	go run ./cabigen -src . -pkg $(CONTEXT_PKG) -out $(CABI_DIR)/context
 
 generate-rust: generate-cabi-code
+	go run ./cabigen -src $(GRPCCLIENT_DIR) -pkg $(GRPCCLIENT_PKG) -out $(CABI_DIR) -rust-out $(CABI_DIR)
 	go run ./cabigen -src $(BUILDKIT_DIR)/client/llb -out $(CABI_DIR) -rust-out $(CABI_DIR)
 	./scripts/build-rust-bundle.sh
 
