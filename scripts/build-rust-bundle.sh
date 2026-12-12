@@ -30,7 +30,7 @@ for file in "$ABI_ROOT"/*.go; do
     cp "$file" "$STAGING/$name"
 done
 
-for package in imagemetaresolver llbbuild sourceresolver; do
+for package in grpcclient imagemetaresolver llbbuild sourceresolver; do
     for file in "$ABI_ROOT/$package"/*.go; do
         [ -f "$file" ] || continue
         name="$(basename "$file")"
