@@ -47,6 +47,7 @@ import (
 	pkg "github.com/moby/buildkit/client/llb/sourceresolver"
 	"github.com/moby/buildkit/solver/pb"
 	ocispecs "github.com/opencontainers/image-spec/specs-go/v1"
+	spb "github.com/moby/buildkit/sourcepolicy/pb"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -274,6 +275,69 @@ func marshalRustResolverOpt(opt pkg.Opt) ([]byte, error) {
 	}
 
 	return json.Marshal(wire)
+}
+
+
+func unmarshalRustResolverOpt(encoded []byte) (pkg.Opt, error) {
+	var wire rustResolverOpt
+	if err := json.Unmarshal(encoded, &wire); err != nil {
+		return pkg.Opt{}, fmt.Errorf("decode options: %w", err)
+	}
+
+	opt := pkg.Opt{LogName: wire.LogName}
+	for _, encodedPolicy := range wire.SourcePolicies {
+		policy := new(spb.Policy)
+		if err := proto.Unmarshal(encodedPolicy, policy); err != nil {
+			return pkg.Opt{}, fmt.Errorf("decode source policy: %w", err)
+		}
+		opt.SourcePolicies = append(opt.SourcePolicies, policy)
+	}
+
+	if value := wire.ImageOpt; value != nil {
+		opt.ImageOpt = &pkg.ResolveImageOpt{
+			Platform:            rustResolverPlatformToOCI(value.Platform),
+			ResolveMode:         value.ResolveMode,
+			NoConfig:            value.NoConfig,
+			AttestationChain:    value.AttestationChain,
+			ResolveAttestations: append([]string(nil), value.ResolveAttestations...),
+		}
+	}
+	if value := wire.OCILayoutOpt; value != nil {
+		opt.OCILayoutOpt = &pkg.ResolveOCILayoutOpt{
+			Platform: rustResolverPlatformToOCI(value.Platform),
+			Store: pkg.ResolveImageConfigOptStore{
+				SessionID: value.Store.SessionID,
+				StoreID:   value.Store.StoreID,
+			},
+		}
+	}
+	if value := wire.GitOpt; value != nil {
+		opt.GitOpt = &pkg.ResolveGitOpt{ReturnObject: value.ReturnObject}
+	}
+	if value := wire.HTTPOpt; value != nil {
+		opt.HTTPOpt = &pkg.ResolveHTTPOpt{}
+		if value.ChecksumReq != nil {
+			opt.HTTPOpt.ChecksumReq = &pkg.ResolveHTTPChecksumRequest{
+				Algo:   pkg.ResolveHTTPChecksumAlgo(value.ChecksumReq.Algo),
+				Suffix: append([]byte(nil), value.ChecksumReq.Suffix...),
+			}
+		}
+	}
+
+	return opt, nil
+}
+
+func rustResolverPlatformToOCI(value *rustResolverPlatform) *ocispecs.Platform {
+	if value == nil {
+		return nil
+	}
+	return &ocispecs.Platform{
+		Architecture: value.Architecture,
+		OS:           value.OS,
+		Variant:      value.Variant,
+		OSVersion:    value.OSVersion,
+		OSFeatures:   append([]string(nil), value.OSFeatures...),
+	}
 }
 
 type rustMetaResponse struct {
