@@ -34,3 +34,8 @@ continues to own the reusable BuildKit frontend helpers: `builder/`,
 `context/`, `frontend/`, `instructions/`, `sbom/`, and `solver/`.
 Those packages are ordinary Go APIs and are not coupled to Yaegi. The
 Yaegi repository consumes them as a Go module dependency.
+
+
+## Starlark integration
+
+The Starlark binding generator, generated BuildKit/Lumet wrappers, and Go↔Starlark runtime now live in [ep0ll/lumet-starlark](https://github.com/ep0ll/lumet-starlark). That repository consumes the reusable `context/` and `instructions/` APIs from this module; those packages remain here and are not coupled to Starlark.
