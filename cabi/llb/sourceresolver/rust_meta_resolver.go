@@ -12,8 +12,6 @@ typedef int32_t (*llb_sourceresolver_rust_resolve_fn)(
     uint8_t **, size_t *,
     uint8_t **, size_t *);
 
-typedef void (*llb_sourceresolver_rust_release_fn)(uintptr_t);
-
 static int32_t llb_sourceresolver_invoke_rust(
     uintptr_t callback, uintptr_t userdata,
     const uint8_t *op, size_t op_len,
@@ -27,12 +25,6 @@ static int32_t llb_sourceresolver_invoke_rust(
         userdata, op, op_len, opt, opt_len,
         response, response_len, error, error_len);
 }
-
-static void llb_sourceresolver_release_rust(uintptr_t callback, uintptr_t userdata) {
-    if (callback != 0) {
-        ((llb_sourceresolver_rust_release_fn)callback)(userdata);
-    }
-}
 */
 import "C"
 
@@ -41,7 +33,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"runtime"
 	"unsafe"
 
 	pkg "github.com/moby/buildkit/client/llb/sourceresolver"
@@ -54,18 +45,10 @@ import (
 type rustMetaResolver struct {
 	userdata uintptr
 	resolve  uintptr
-	release  uintptr
 }
 
-func newRustMetaResolver(userdata, resolve, release uintptr) *rustMetaResolver {
-	r := &rustMetaResolver{userdata: userdata, resolve: resolve, release: release}
-	runtime.SetFinalizer(r, func(value *rustMetaResolver) {
-		C.llb_sourceresolver_release_rust(
-			C.uintptr_t(value.release),
-			C.uintptr_t(value.userdata),
-		)
-	})
-	return r
+func newRustMetaResolver(userdata, resolve uintptr) *rustMetaResolver {
+	return &rustMetaResolver{userdata: userdata, resolve: resolve}
 }
 
 func (r *rustMetaResolver) ResolveSourceMetadata(
@@ -118,7 +101,6 @@ func (r *rustMetaResolver) ResolveSourceMetadata(
 		&callbackError,
 		&callbackErrorLen,
 	)
-	runtime.KeepAlive(r)
 
 	if response != nil {
 		defer C.free(unsafe.Pointer(response))
