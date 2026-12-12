@@ -230,7 +230,7 @@ func rustResolverPlatformFromOCI(value *ocispecs.Platform) *rustResolverPlatform
 }
 
 func marshalRustResolverOpt(opt pkg.Opt) ([]byte, error) {
-	wire := rustResolverOpt{LogName: opt.LogName}
+	wire := rustResolverOpt{\n\t\tLogName: opt.LogName,\n\t\tSourcePolicies: make([][]byte, 0, len(opt.SourcePolicies)),\n\t}
 
 	for _, policy := range opt.SourcePolicies {
 		if policy == nil {
