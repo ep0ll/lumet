@@ -38,5 +38,6 @@ cabi/build/
 *.so
 *.dll
 
-# Rust build artifacts
-cabi/rust/target/
+# Generated Rust ABI sources are maintained in ep0ll/lumet-rs.
+cabi/rust/
+

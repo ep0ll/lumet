@@ -579,6 +579,7 @@ func main() {
 	srcDir := flag.String("src", "/Users/sai/vscode/buildkit/client/llb", "source directory")
 	pkgPattern := flag.String("pkg", "./...", "package pattern")
 	outDir := flag.String("out", "/Users/sai/vscode/lumet/cabi", "output cabi directory")
+	rustOutDir := flag.String("rust-out", "", "optional output root for generated Rust ABI bindings")
 	flag.Parse()
 
 	// Write shared runtime
@@ -788,8 +789,10 @@ func main() {
 	if err := generateJSONDispatch(*outDir, mods); err != nil {
 		panic(err)
 	}
-	if err := generateRustCrate(*outDir, mods); err != nil {
-		panic(err)
+	if *rustOutDir != "" {
+		if err := generateRustCrate(*rustOutDir, mods); err != nil {
+			panic(err)
+		}
 	}
 }
 

@@ -1,8 +1,0 @@
-[package]
-name = "imagemetaresolver"
-version = "0.1.0"
-edition = "2021"
-
-[dependencies]
-llb = { path = "../llb" }
-sys = { package = "lumet-imagemetaresolver", path = "../../../cabi/rust/imagemetaresolver" }
