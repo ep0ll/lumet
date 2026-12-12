@@ -2,15 +2,25 @@
 
 The Go implementation of Lumet and its generators.
 
-The Rust SDK has moved to [ep0ll/lumet-rs](https://github.com/ep0ll/lumet-rs).
+The Rust SDK lives in [ep0ll/lumet-rs](https://github.com/ep0ll/lumet-rs).
 This repository remains the source of the Go implementation and C ABI
-runtime. The Rust workspace and its high-level API are maintained separately.
+wrappers.
 
-- `make generate-cabi` generates the Go C ABI and builds the native shared
-  libraries used by the Rust SDK.
-- `make generate-rust` additionally emits the low-level Rust ABI declarations
-  into the ignored `cabi/rust/` staging directory. The separate Rust
-  repository imports those generated files into its `sys/*` crates with
-  `scripts/update-sys-bindings.sh`.
+- `make generate-cabi` generates the Go C ABI wrappers and builds the
+  per-namespace native shared libraries used by the existing dynamic bridge.
+- `make generate-rust` additionally emits the raw Rust ABI declarations and
+  builds `libllb_bundle`, a unified Go shared library containing the LLB,
+  nested-build, source-resolver, and image-metadata exports.
 
-Use the Rust repository for the public Rust API, examples, and Rust tests.
+The Rust bundle is important: all four namespaces must share one Go runtime
+and one `cabi/runtime` handle registry. Separate Go `c-shared` libraries each
+contain their own copy of package-level state and cannot safely exchange
+opaque handles.
+
+The BuildKit dependency is pinned in this repository's `go.mod`
+(`github.com/moby/buildkit`). No Git submodule is needed; the Rust SDK's
+build script downloads the pinned Go module and locates its `client/llb`
+source through the Go module cache.
+
+Use [ep0ll/lumet-rs](https://github.com/ep0ll/lumet-rs) for the public Rust
+crates, Rust examples, and Rust integration tests.
