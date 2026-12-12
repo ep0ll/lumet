@@ -17,9 +17,9 @@ done
 rm -rf "$STAGING"
 mkdir -p "$STAGING" "$OUTPUT"
 
-# A Go c-shared package owns its own copy of package-level state. The four
-# separately generated C ABI libraries therefore cannot safely exchange the
-# opaque handles stored in cabi/runtime. Compile all four sets of exports into
+# A Go c-shared package owns its own copy of package-level state. The five
+# separately generated C ABI namespaces therefore cannot safely exchange the
+# opaque handles stored in cabi/runtime. Compile all five sets of exports into
 # one Go package so every Rust crate shares exactly one handle registry.
 for file in "$ABI_ROOT"/*.go; do
     [ -f "$file" ] || continue
@@ -48,6 +48,15 @@ for package in grpcclient imagemetaresolver llbbuild sourceresolver; do
     done
 done
 
-go build -buildmode=c-shared -o "$OUTPUT/libllb_bundle.dylib" ./cabi/build/rustbundle
+case "$(go env GOOS)" in
+    linux)  SHARED_EXT=so ;;
+    darwin) SHARED_EXT=dylib ;;
+    *)
+        printf 'Unsupported Go target OS for the Rust ABI bundle: %s\\n' "$(go env GOOS)" >&2
+        exit 1
+        ;;
+esac
 
-printf 'Built the unified Rust C ABI library: %s/libllb_bundle.dylib\n' "$OUTPUT"
+go build -buildmode=c-shared -o "$OUTPUT/libllb_bundle.$SHARED_EXT" ./cabi/build/rustbundle
+
+printf 'Built the unified Rust C ABI library: %s/libllb_bundle.%s\\n' "$OUTPUT" "$SHARED_EXT"
