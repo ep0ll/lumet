@@ -6,7 +6,7 @@ ABI_ROOT="$REPO_ROOT/cabi/llb"
 STAGING="$REPO_ROOT/cabi/build/rustbundle"
 OUTPUT="$REPO_ROOT/cabi/build"
 
-for path in "$ABI_ROOT" "$ABI_ROOT/llbbuild" "$ABI_ROOT/sourceresolver" "$ABI_ROOT/imagemetaresolver"; do
+for path in "$ABI_ROOT" "$ABI_ROOT/grpcclient" "$ABI_ROOT/llbbuild" "$ABI_ROOT/sourceresolver" "$ABI_ROOT/imagemetaresolver"; do
     if [ ! -d "$path" ]; then
         printf 'Missing generated C ABI source directory: %s\n' "$path" >&2
         printf 'Run make generate-cabi first.\n' >&2
