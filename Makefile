@@ -49,6 +49,7 @@ generate-cabi:
 
 generate-rust: generate-cabi
 	go run ./cabigen -src $(BUILDKIT_DIR)/client/llb -out $(CABI_DIR) -rust-out $(CABI_DIR)
+	./scripts/build-rust-bundle.sh
 
 generate-ts:
 	go run ./cli/tsgen -src $(BUILDKIT_DIR)/client/llb -out $(TS_DIR)
