@@ -52,11 +52,11 @@ case "$(go env GOOS)" in
     linux)  SHARED_EXT=so ;;
     darwin) SHARED_EXT=dylib ;;
     *)
-        printf 'Unsupported Go target OS for the Rust ABI bundle: %s\\n' "$(go env GOOS)" >&2
+        printf 'Unsupported Go target OS for the Rust ABI bundle: %s\n' "$(go env GOOS)" >&2
         exit 1
         ;;
 esac
 
 go build -buildmode=c-shared -o "$OUTPUT/libllb_bundle.$SHARED_EXT" ./cabi/build/rustbundle
 
-printf 'Built the unified Rust C ABI library: %s/libllb_bundle.%s\\n' "$OUTPUT" "$SHARED_EXT"
+printf 'Built the unified Rust C ABI library: %s/libllb_bundle.%s\n' "$OUTPUT" "$SHARED_EXT"
