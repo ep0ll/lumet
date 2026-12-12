@@ -8,22 +8,15 @@ INSTRUCTIONS_BASE ?= github.com/ep0ll/lumet/instructions
 CONTEXT_PKG ?= ./context/...
 CONTEXT_BASE ?= github.com/ep0ll/lumet/context
 
-ANT_DIR := ./ant/gen
 CABI_DIR := ./cabi
 TS_DIR := ./ts/gen
 
 .PHONY: all build test clean tidy vendor \
-	generate generate-ant generate-cabi generate-cabi-code generate-rust generate-ts \
-	generate-llb generate-instructions generate-context
+	generate generate-cabi generate-cabi-code generate-rust generate-ts
 
 all: build
 
-generate: generate-ant generate-cabi generate-ts
-
-generate-ant:
-	go run ./cli/antgen -src $(BUILDKIT_DIR) -pkg $(LLB_PKG) -base $(LLB_BASE) -out $(ANT_DIR)/llb
-	go run ./cli/antgen -src . -pkg $(INSTRUCTIONS_PKG) -base $(INSTRUCTIONS_BASE) -out $(ANT_DIR)/instructions
-	go run ./cli/antgen -src . -pkg $(CONTEXT_PKG) -base $(CONTEXT_BASE) -out $(ANT_DIR)/context
+generate: generate-cabi generate-ts
 
 generate-cabi: generate-cabi-code
 	mkdir -p $(CABI_DIR)/build
@@ -46,20 +39,11 @@ generate-ts:
 	go run ./cli/tsgen -src . -pkg $(INSTRUCTIONS_PKG) -out $(TS_DIR)/instructions
 	go run ./cli/tsgen -src . -pkg $(CONTEXT_PKG) -out $(TS_DIR)/context
 
-generate-llb:
-	go run ./cli/antgen -src $(BUILDKIT_DIR) -pkg $(LLB_PKG) -base $(LLB_BASE) -out $(ANT_DIR)/llb
-
-generate-instructions:
-	go run ./cli/antgen -src . -pkg $(INSTRUCTIONS_PKG) -base $(INSTRUCTIONS_BASE) -out $(ANT_DIR)/instructions
-
-generate-context:
-	go run ./cli/antgen -src . -pkg $(CONTEXT_PKG) -base $(CONTEXT_BASE) -out $(ANT_DIR)/context
-
 build:
 	go build ./...
 
 test:
-	go test -v ./antrt/... ./antgen/... ./ant/gen/llb/...
+	go test -v ./...
 
 tidy:
 	go mod tidy
@@ -68,4 +52,4 @@ vendor:
 	go mod vendor
 
 clean:
-	rm -rf $(ANT_DIR) $(CABI_DIR)/build $(CABI_DIR)/rust $(TS_DIR)
+	rm -rf $(CABI_DIR)/build $(CABI_DIR)/rust $(TS_DIR)
