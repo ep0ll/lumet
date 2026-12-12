@@ -543,6 +543,12 @@ func {{.CName}}({{cParams .}}) {{cReturn .}} {
 	}
 	{{- end}}
 	{{- if eq (len .NonErrRets) 0}}
+	// When the caller supplies outErr, return the ordinary zero value here.
+	// Storing the same Go error handle in both the return value and outErr
+	// would allocate two registry entries and leak one for every error call.
+	if outErr != nil {
+		return 0
+	}
 	if r0 != nil {
 		return C.uint64_t(rt.Put(r0))
 	}
