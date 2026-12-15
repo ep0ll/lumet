@@ -39,7 +39,7 @@ func DefaultCapabilities() CapabilitySet {
 // when every unsupported capability carries the "+forward" modifier, meaning
 // the request may still succeed if forwarded to an external frontend.
 func (s CapabilitySet) Validate(req string) (forward bool, err error) {
-	for _, c := range strings.Split(req, ",") {
+	for c := range strings.SplitSeq(req, ",") {
 		c = strings.TrimSpace(c)
 		if c == "" {
 			continue
