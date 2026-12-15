@@ -20,10 +20,12 @@ import (
 
 const emptyImageName = "scratch"
 
-// From initializes a build stage from an image reference, "scratch", or a
-// previously registered stage name. llbOpts are applied to the image source
-// vertex when resolving an external image. Scratch and inherited stages do not
-// emit an image source vertex.
+// From initializes a build stage from an image reference, "scratch", a
+// previously registered stage, or a resolved named context. llbOpts are
+// applied to the llb.Image source vertex only when resolving an external image
+// directly. Scratch, inherited stages, and states returned by custom context
+// or image resolvers do not create a new image vertex here, so llbOpts are not
+// applied on those paths.
 func From(image string, opts from.Options, llbOpts ...llb.ConstraintsOpt) Instruction {
 	return InstructionFunc(func(ctx context.Context, s *State) error {
 		return applyFrom(ctx, s, image, opts, llbOpts)
@@ -31,8 +33,10 @@ func From(image string, opts from.Options, llbOpts ...llb.ConstraintsOpt) Instru
 }
 
 // FromScratch initializes a build stage from an empty scratch filesystem.
-func FromScratch(opts from.Options, llbOpts ...llb.ConstraintsOpt) Instruction {
-	return From(emptyImageName, opts, llbOpts...)
+// It does not emit an LLB source vertex, so there are no per-vertex constraints
+// to apply. Use From for external image references.
+func FromScratch(opts from.Options) Instruction {
+	return From(emptyImageName, opts)
 }
 
 // FromStage initializes a build stage by inheriting directly from an existing *State.
