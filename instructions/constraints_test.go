@@ -15,7 +15,7 @@ import (
 
 func TestWithSourceLocationScopesAccumulate(t *testing.T) {
 	parent := llb.NewSourceMap(nil, "parent.lang", "custom", []byte("line one\nparent"))
-	child := llb.NewSourceMap(nil, "child.lang", "custom", []byte("child"))
+	child := llb.NewSourceMap(nil, "child.lang", "custom", []byte("line one\nchild"))
 
 	var got []*llb.SourceLocation
 	leaf := InstructionFunc(func(ctx context.Context, _ *State) error {
@@ -101,7 +101,7 @@ func TestWithSourceLocationAnnotatesBuiltInInstruction(t *testing.T) {
 }
 
 func TestNestedSourceLocationsReachSameLLBVertex(t *testing.T) {
-	parent := llb.NewSourceMap(nil, "parent.lang", "custom", []byte("parent"))
+	parent := llb.NewSourceMap(nil, "parent.lang", "custom", []byte("line one\nparent"))
 	child := llb.NewSourceMap(nil, "child.lang", "custom", []byte("child"))
 	s := NewState()
 
