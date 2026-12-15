@@ -230,6 +230,67 @@ func TestInstructionConstructorsAcceptLLBConstraints(t *testing.T) {
 	}
 }
 
+func TestAddConstructorConstraintsAnnotatePrimaryFileOp(t *testing.T) {
+	sourceBytes := []byte("ADD https://example.invalid/archive.tar /opt")
+	source := llb.NewSourceMap(nil, "add-http.custom", "custom", sourceBytes)
+	rng := &pb.Range{
+		Start: &pb.Position{Line: 1, Character: 1},
+		End:   &pb.Position{Line: 1, Character: int32(len(sourceBytes) + 1)},
+	}
+	s := NewState()
+	instr := Add(
+		dfadd.Src("https://example.invalid/archive.tar"),
+		dfadd.Dest("/opt"),
+		dfadd.Options{},
+		source.Location([]*pb.Range{rng}),
+	)
+	if err := instr.Apply(context.Background(), s); err != nil {
+		t.Fatalf("apply remote ADD: %v", err)
+	}
+
+	def, err := s.LLB.Marshal(context.Background())
+	if err != nil {
+		t.Fatalf("marshal LLB: %v", err)
+	}
+	assertSourceLocation(t, def, "add-http.custom", rng)
+	kinds := sourceLocatedOpKinds(t, def)
+	if kinds["file"] != 1 || kinds["source"] != 0 {
+		t.Fatalf("constructor constraints should annotate only ADD's primary FileOp; got source-located ops: %#v", kinds)
+	}
+}
+
+func TestWithSourceLocationScopesAddSourceAndFileOps(t *testing.T) {
+	sourceBytes := []byte("ADD https://example.invalid/archive.tar /opt")
+	source := llb.NewSourceMap(nil, "add-http.custom", "custom", sourceBytes)
+	rng := &pb.Range{
+		Start: &pb.Position{Line: 1, Character: 1},
+		End:   &pb.Position{Line: 1, Character: int32(len(sourceBytes) + 1)},
+	}
+	s := NewState()
+	instr := WithSourceLocation(
+		Add(
+			dfadd.Src("https://example.invalid/archive.tar"),
+			dfadd.Dest("/opt"),
+			dfadd.Options{},
+		),
+		source,
+		rng,
+	)
+	if err := instr.Apply(context.Background(), s); err != nil {
+		t.Fatalf("apply scoped remote ADD: %v", err)
+	}
+
+	def, err := s.LLB.Marshal(context.Background())
+	if err != nil {
+		t.Fatalf("marshal LLB: %v", err)
+	}
+	assertSourceLocation(t, def, "add-http.custom", rng)
+	kinds := sourceLocatedOpKinds(t, def)
+	if kinds["file"] != 1 || kinds["source"] != 1 {
+		t.Fatalf("scoped source location should annotate both ADD's FileOp and HTTP source vertex; got %#v", kinds)
+	}
+}
+
 func TestCopyLinkConstraintsAnnotateCopyAndMergeVertices(t *testing.T) {
 	source := llb.NewSourceMap(nil, "copy-link.custom", "custom", []byte("copy inline.txt /copy.txt"))
 	rng := &pb.Range{
@@ -256,27 +317,40 @@ func TestCopyLinkConstraintsAnnotateCopyAndMergeVertices(t *testing.T) {
 		t.Fatalf("got %d LLB vertices with source locations, want the linked FileOp and MergeOp", len(def.Source.Locations))
 	}
 
-	locatedFile, locatedMerge := false, false
+	kinds := sourceLocatedOpKinds(t, def)
+	if kinds["file"] != 1 || kinds["merge"] != 1 {
+		t.Fatalf("source locations should annotate both FileOp and MergeOp; got %#v", kinds)
+	}
+}
+
+func sourceLocatedOpKinds(t *testing.T, def *llb.Definition) map[string]int {
+	t.Helper()
+	kinds := make(map[string]int)
+	if def.Source == nil {
+		t.Fatal("marshaled LLB has no source map")
+	}
 	for _, dt := range def.Def {
+		if _, ok := def.Source.Locations[digest.FromBytes(dt).String()]; !ok {
+			continue
+		}
 		var op pb.Op
 		if err := op.UnmarshalVT(dt); err != nil {
 			t.Fatalf("unmarshal LLB op: %v", err)
 		}
-		if _, ok := def.Source.Locations[digest.FromBytes(dt).String()]; !ok {
-			continue
-		}
 		switch {
+		case op.GetSource() != nil:
+			kinds["source"]++
 		case op.GetFile() != nil:
-			locatedFile = true
+			kinds["file"]++
+		case op.GetExec() != nil:
+			kinds["exec"]++
 		case op.GetMerge() != nil:
-			locatedMerge = true
+			kinds["merge"]++
 		default:
 			t.Fatalf("source location attached to unexpected LLB op: %T", op.Op)
 		}
 	}
-	if !locatedFile || !locatedMerge {
-		t.Fatalf("source locations should annotate both FileOp and MergeOp; file=%t merge=%t", locatedFile, locatedMerge)
-	}
+	return kinds
 }
 
 func assertSourceLocation(t *testing.T, def *llb.Definition, filename string, want *pb.Range) {
