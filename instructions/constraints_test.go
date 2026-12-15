@@ -10,10 +10,11 @@ import (
 	runopts "github.com/ep0ll/lumet/instructions/run"
 	"github.com/moby/buildkit/client/llb"
 	"github.com/moby/buildkit/solver/pb"
+	digest "github.com/opencontainers/go-digest"
 )
 
 func TestWithSourceLocationScopesAccumulate(t *testing.T) {
-	parent := llb.NewSourceMap(nil, "parent.lang", "custom", []byte("parent"))
+	parent := llb.NewSourceMap(nil, "parent.lang", "custom", []byte("line one\nparent"))
 	child := llb.NewSourceMap(nil, "child.lang", "custom", []byte("child"))
 
 	var got []*llb.SourceLocation
@@ -253,6 +254,28 @@ func TestCopyLinkConstraintsAnnotateCopyAndMergeVertices(t *testing.T) {
 	assertSourceLocation(t, def, "copy-link.custom", rng)
 	if len(def.Source.Locations) != 2 {
 		t.Fatalf("got %d LLB vertices with source locations, want the linked FileOp and MergeOp", len(def.Source.Locations))
+	}
+
+	locatedFile, locatedMerge := false, false
+	for _, dt := range def.Def {
+		var op pb.Op
+		if err := op.UnmarshalVT(dt); err != nil {
+			t.Fatalf("unmarshal LLB op: %v", err)
+		}
+		if _, ok := def.Source.Locations[digest.FromBytes(dt).String()]; !ok {
+			continue
+		}
+		switch {
+		case op.GetFile() != nil:
+			locatedFile = true
+		case op.GetMerge() != nil:
+			locatedMerge = true
+		default:
+			t.Fatalf("source location attached to unexpected LLB op: %T", op.Op)
+		}
+	}
+	if !locatedFile || !locatedMerge {
+		t.Fatalf("source locations should annotate both FileOp and MergeOp; file=%t merge=%t", locatedFile, locatedMerge)
 	}
 }
 
