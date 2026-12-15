@@ -13,12 +13,13 @@ import (
 	"strings"
 
 	"github.com/containerd/platforms"
-	"github.com/dexnore/dexfile"
-	"github.com/dexnore/dexfile/sbom"
-	"github.com/dexnore/dexfile/solver"
 	"github.com/distribution/reference"
+	"github.com/ep0ll/lumet/frontend"
+	"github.com/ep0ll/lumet/gateway"
 	"github.com/ep0ll/lumet/instructions"
 	"github.com/ep0ll/lumet/instructions/subrequests"
+	"github.com/ep0ll/lumet/sbom"
+	"github.com/ep0ll/lumet/solver"
 	"github.com/moby/buildkit/client/llb"
 	"github.com/moby/buildkit/client/llb/sourceresolver"
 	gwclient "github.com/moby/buildkit/frontend/gateway/client"
@@ -31,7 +32,7 @@ import (
 
 // Env is handed to a StageFunc once per target platform.
 type Env struct {
-	Client   dexfile.Client
+	Client   frontend.Client
 	Platform ocispecs.Platform
 	Index    int
 	// StateOptions carries platform, build args, LLB caps, gateway client and
@@ -51,11 +52,11 @@ func Factory(fn StageFunc) solver.FrontendFactory {
 }
 
 type Frontend struct {
-	c     dexfile.Client
+	c     frontend.Client
 	stage StageFunc
 }
 
-func New(c dexfile.Client, fn StageFunc) *Frontend { return &Frontend{c: c, stage: fn} }
+func New(c frontend.Client, fn StageFunc) *Frontend { return &Frontend{c: c, stage: fn} }
 
 var (
 	_ solver.Frontend = (*Frontend)(nil)
@@ -63,24 +64,27 @@ var (
 )
 
 func (f *Frontend) Handle(ctx context.Context) (*gwclient.Result, error) {
-	switch id := f.c.BuildOpts().Opts["requestid"]; id {
-	case "":
-		return solver.Build(ctx, f.c, f, nil)
-	case outline.RequestSubrequestsOutline:
-		s, err := f.build(ctx, nil, 0)
-		if err != nil {
-			return nil, err
-		}
-		return subrequests.Outline(s).ToResult()
-	case targets.RequestTargets:
-		s, err := f.build(ctx, nil, 0)
-		if err != nil {
-			return nil, err
-		}
-		return subrequests.ListTargets(s).ToResult()
-	default:
-		return nil, errors.Errorf("subrequest %q is not supported by the lumet frontend", id)
-	}
+	gw := gateway.New(f.c.BuildOpts().Opts)
+	res, _, err := gw.HandleRequest(ctx, nil, gateway.RequestHandler{
+		Outline: func(ctx context.Context) (*outline.Outline, error) {
+			s, err := f.build(ctx, nil, 0)
+			if err != nil {
+				return nil, err
+			}
+			return subrequests.Outline(s), nil
+		},
+		ListTargets: func(ctx context.Context) (*targets.List, error) {
+			s, err := f.build(ctx, nil, 0)
+			if err != nil {
+				return nil, err
+			}
+			return subrequests.ListTargets(s), nil
+		},
+		Build: func(ctx context.Context) (*gwclient.Result, error) {
+			return solver.Build(ctx, f.c, f, nil)
+		},
+	})
+	return res, err
 }
 
 // Compile implements solver.Compiler.
@@ -129,7 +133,7 @@ func (f *Frontend) newEnv(p *ocispecs.Platform, idx int) *Env {
 			buildArgs[name] = v
 		}
 	}
-	caps := f.c.LLBCaps()
+	caps := bo.LLBCaps
 
 	return &Env{
 		Client:   f.c,
@@ -157,8 +161,10 @@ func imageMetaResolver(r llb.ImageMetaResolver, mode string) instructions.ImageM
 		ref = reference.TagNameOnly(named).String()
 
 		_, dgst, dt, err := r.ResolveImageConfig(ctx, ref, sourceresolver.Opt{
-			Platform: p,
-			ImageOpt: &sourceresolver.ResolveImageOpt{ResolveMode: mode},
+			ImageOpt: &sourceresolver.ResolveImageOpt{
+				ResolveMode: mode,
+				Platform:    p,
+			},
 		})
 		if err != nil {
 			return llb.State{}, nil, err

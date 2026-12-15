@@ -3,7 +3,7 @@ package solver
 import (
 	"context"
 
-	"github.com/dexnore/dexfile/sbom"
+	"github.com/ep0ll/lumet/sbom"
 	"github.com/moby/buildkit/client/llb"
 	gwclient "github.com/moby/buildkit/frontend/gateway/client"
 	dockerspec "github.com/moby/docker-image-spec/specs-go/v1"

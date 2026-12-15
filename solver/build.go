@@ -10,6 +10,7 @@ import (
 	"github.com/ep0ll/lumet/sbom"
 	"github.com/moby/buildkit/client/llb"
 	"github.com/moby/buildkit/client/llb/sourceresolver"
+	"github.com/moby/buildkit/exporter/containerimage/exptypes"
 	"github.com/moby/buildkit/frontend/dockerfile/parser"
 	gwclient "github.com/moby/buildkit/frontend/gateway/client"
 	"github.com/moby/buildkit/solver/errdefs"
@@ -37,8 +38,8 @@ func Build(ctx context.Context, c frontend.Client, comp Compiler, sm *llb.Source
 
 	targets := &scanTargets{m: map[string]*sbom.SBOMTargets{}}
 
-	rb, err := bresult.Build(ctx, func(ctx context.Context, platform *ocispecs.Platform, idx int) (gwclient.Reference, *dockerspec.DockerOCIImage, *dockerspec.DockerOCIImage, error) {
-		out, err := comp.Compile(ctx, platform, idx)
+	rb, err := bresult.New(cfg).Build(ctx, func(ctx context.Context, target bresult.TargetPlatform) (gwclient.Reference, *dockerspec.DockerOCIImage, *dockerspec.DockerOCIImage, error) {
+		out, err := comp.Compile(ctx, target.Platform, target.Index)
 		if err != nil {
 			return nil, nil, nil, err
 		}
@@ -49,25 +50,25 @@ func Build(ctx context.Context, c frontend.Client, comp Compiler, sm *llb.Source
 		if err != nil {
 			return nil, nil, nil, err
 		}
-		targets.put(platform, out.SBOM)
+		targets.put(target.Platform, out.SBOM)
 		return ref, out.Image, out.BaseImage, nil
-	}, cfg)
+	})
 	if err != nil {
 		return nil, err
 	}
 
 	if scanner != nil {
-		err := rb.EachPlatform(ctx, func(ctx context.Context, id string, _ ocispecs.Platform) error {
-			target := targets.get(id)
+		err := rb.EachPlatform(ctx, func(ctx context.Context, p exptypes.Platform) error {
+			target := targets.get(p.ID)
 			if target == nil {
-				return errors.Errorf("no scan targets for %s", id)
+				return errors.Errorf("no scan targets for %s", p.ID)
 			}
 
 			var opts []llb.ConstraintsOpt
 			if target.IgnoreCache {
 				opts = append(opts, llb.IgnoreCache)
 			}
-			att, err := scanner(ctx, id, target.Core, target.Extras, opts...)
+			att, err := scanner(ctx, p.ID, target.Core, target.Extras, opts...)
 			if err != nil {
 				return err
 			}
@@ -78,7 +79,7 @@ func Build(ctx context.Context, c frontend.Client, comp Compiler, sm *llb.Source
 			if err != nil {
 				return err
 			}
-			rb.AddAttestation(id, *attSolve)
+			rb.AddAttestation(p.ID, *attSolve)
 			return nil
 		})
 		if err != nil {
@@ -113,11 +114,16 @@ func newScanner(ctx context.Context, c frontend.Client) (sbom.Scanner, error) {
 	if cfg.SBOM == nil {
 		return nil, nil
 	}
+	scannerPlatform := platforms.DefaultSpec()
+	if len(cfg.BuildPlatforms) > 0 {
+		scannerPlatform = cfg.BuildPlatforms[0]
+	}
 	// TODO: scanner should pass policy
-	return sbom.CreateSBOMScanner(ctx, c, cfg.SBOM.Generator, sourceresolver.Opt{
-		LogName: "dexfile: sbom scanner",
+	return sbom.CreateSBOMScanner(ctx, c, cfg.SBOM.Generator, scannerPlatform, sourceresolver.Opt{
+		LogName: "lumet: sbom scanner",
 		ImageOpt: &sourceresolver.ResolveImageOpt{
 			ResolveMode: c.BuildOpts().Opts["image-resolve-mode"],
+			Platform:    &scannerPlatform,
 		},
 	}, cfg.SBOM.Parameters)
 }
