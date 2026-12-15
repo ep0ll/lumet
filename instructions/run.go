@@ -19,14 +19,15 @@ import (
 )
 
 // Run executes a command or io.Reader script in the container state
-// (Dockerfile RUN).
-func Run(cmd run.Command, opts run.Options) Instruction {
+// (Dockerfile RUN). llbOpts are applied to the RUN ExecOp vertex; helper
+// vertices used to stage inline scripts retain only enclosing scoped options.
+func Run(cmd run.Command, opts run.Options, llbOpts ...llb.ConstraintsOpt) Instruction {
 	return InstructionFunc(func(ctx context.Context, s *State) error {
-		return dispatchRun(ctx, s, cmd, opts)
+		return dispatchRun(ctx, s, cmd, opts, llbOpts)
 	})
 }
 
-func dispatchRun(ctx context.Context, s *State, cmd run.Command, opts run.Options) error {
+func dispatchRun(ctx context.Context, s *State, cmd run.Command, opts run.Options, llbOpts []llb.ConstraintsOpt) error {
 	var runOpts []llb.RunOption
 
 	// RUN can potentially access any file in the stage.
@@ -49,8 +50,10 @@ func dispatchRun(ctx context.Context, s *State, cmd run.Command, opts run.Option
 			destPath := "/dev/pipes/"
 			st := llb.Scratch().Dir("/").File(
 				llb.Mkfile(name, 0755, dt),
-				llb.WithCustomName("[internal] preparing inline script"),
-				llb.Platform(s.Platform),
+				LLBConstraints(ctx,
+					llb.WithCustomName("[internal] preparing inline script"),
+					llb.Platform(s.Platform),
+				)...,
 			)
 			runOpts = append(runOpts, llb.AddMount(destPath, st, llb.SourcePath("/"), llb.Readonly))
 			args = []string{path.Join(destPath, name)}
@@ -151,6 +154,9 @@ func dispatchRun(ctx context.Context, s *State, cmd run.Command, opts run.Option
 	maskedEnv := withSecretEnvMask(opts.Mounts, env)
 	displayName := s.prefixCommand(processCmdEnv(s.ShellLex, rawCmd, maskedEnv))
 	runOpts = append(runOpts, llb.WithCustomName(displayName))
+	for _, opt := range LLBConstraints(ctx, llbOpts...) {
+		runOpts = append(runOpts, opt)
+	}
 
 	s.LLB = s.LLB.Run(runOpts...).Root()
 	s.CommitHistory("RUN "+runCommandString(args, s.StageArgs, env), true)
@@ -274,7 +280,7 @@ func dispatchRunMounts(ctx context.Context, s *State, mounts []run.Mount) ([]llb
 		if src := path.Join("/", m.Source); src != "/" {
 			mountOpts = append(mountOpts, llb.SourcePath(src))
 		} else if m.UID != nil || m.GID != nil || m.Mode != nil {
-			st = setCacheUIDGID(m, st)
+			st = setCacheUIDGID(ctx, m, st)
 			mountOpts = append(mountOpts, llb.SourcePath("/cache"))
 		}
 
@@ -289,7 +295,7 @@ func dispatchRunMounts(ctx context.Context, s *State, mounts []run.Mount) ([]llb
 	return out, nil
 }
 
-func setCacheUIDGID(m run.Mount, st llb.State) llb.State {
+func setCacheUIDGID(ctx context.Context, m run.Mount, st llb.State) llb.State {
 	uid, gid := 0, 0
 	mode := os.FileMode(0755)
 	if m.UID != nil {
@@ -301,7 +307,10 @@ func setCacheUIDGID(m run.Mount, st llb.State) llb.State {
 	if m.Mode != nil {
 		mode = *m.Mode
 	}
-	return st.File(llb.Mkdir("/cache", mode, llb.WithUIDGID(uid, gid)), llb.WithCustomName("[internal] setting cache mount permissions"))
+	return st.File(
+		llb.Mkdir("/cache", mode, llb.WithUIDGID(uid, gid)),
+		LLBConstraints(ctx, llb.WithCustomName("[internal] setting cache mount permissions"))...,
+	)
 }
 
 func dispatchSecretMount(s *State, m run.Mount) (llb.RunOption, error) {

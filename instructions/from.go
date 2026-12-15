@@ -21,16 +21,18 @@ import (
 const emptyImageName = "scratch"
 
 // From initializes a build stage from an image reference, "scratch", or a
-// previously registered stage name.
-func From(image string, opts from.Options) Instruction {
+// previously registered stage name. llbOpts are applied to the image source
+// vertex when resolving an external image. Scratch and inherited stages do not
+// emit an image source vertex.
+func From(image string, opts from.Options, llbOpts ...llb.ConstraintsOpt) Instruction {
 	return InstructionFunc(func(ctx context.Context, s *State) error {
-		return applyFrom(ctx, s, image, opts)
+		return applyFrom(ctx, s, image, opts, llbOpts)
 	})
 }
 
 // FromScratch initializes a build stage from an empty scratch filesystem.
-func FromScratch(opts from.Options) Instruction {
-	return From(emptyImageName, opts)
+func FromScratch(opts from.Options, llbOpts ...llb.ConstraintsOpt) Instruction {
+	return From(emptyImageName, opts, llbOpts...)
 }
 
 // FromStage initializes a build stage by inheriting directly from an existing *State.
@@ -43,7 +45,7 @@ func FromStage(base *State, opts from.Options) Instruction {
 	})
 }
 
-func applyFrom(ctx context.Context, s *State, baseName string, opts from.Options) error {
+func applyFrom(ctx context.Context, s *State, baseName string, opts from.Options, llbOpts []llb.ConstraintsOpt) error {
 	// Expand any global ARGs in the base image name.
 	if expanded, _, err := s.ShellLex.ProcessWord(baseName, s.GlobalArgs); err == nil && expanded != "" {
 		baseName = expanded
@@ -134,6 +136,9 @@ func applyFrom(ctx context.Context, s *State, baseName string, opts from.Options
 		llb.WithCustomName(s.prefixCommand(rawCmd)),
 	}
 	imgOpts = append(imgOpts, opts.ImageOpts...)
+	for _, opt := range LLBConstraints(ctx, llbOpts...) {
+		imgOpts = append(imgOpts, opt)
+	}
 	s.LLB = llb.Image(baseName, imgOpts...)
 	s.Image = newEmptyImage(platform)
 	s.BaseImage = cloneDockerImage(s.Image)
