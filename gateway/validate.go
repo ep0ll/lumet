@@ -58,7 +58,7 @@ func (s CapabilitySet) Validate(req string) (forward bool, err error) {
 }
 
 func hasModifier(mods, want string) bool {
-	for _, m := range strings.Split(mods, "+") {
+	for m := range strings.SplitSeq(mods, "+") {
 		if m == want {
 			return true
 		}
