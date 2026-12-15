@@ -140,6 +140,29 @@ func TestNestedSourceLocationsReachSameLLBVertex(t *testing.T) {
 	}
 }
 
+func TestMetadataOnlyInstructionsDoNotInventLLBVertices(t *testing.T) {
+	source := llb.NewSourceMap(nil, "metadata.custom", "custom", []byte("USER 1000\nENTRYPOINT [\"app\"]"))
+	userRange := &pb.Range{Start: &pb.Position{Line: 1, Character: 1}, End: &pb.Position{Line: 1, Character: 10}}
+	entrypointRange := &pb.Range{Start: &pb.Position{Line: 2, Character: 1}, End: &pb.Position{Line: 2, Character: 17}}
+
+	s := NewState()
+	err := ApplyAll(context.Background(), s,
+		WithSourceLocation(User("1000"), source, userRange),
+		WithSourceLocation(Entrypoint("app"), source, entrypointRange),
+	)
+	if err != nil {
+		t.Fatalf("apply metadata-only instructions: %v", err)
+	}
+
+	def, err := s.LLB.Marshal(context.Background())
+	if err != nil {
+		t.Fatalf("marshal LLB: %v", err)
+	}
+	if def.Source != nil && len(def.Source.Locations) != 0 {
+		t.Fatalf("metadata-only instructions unexpectedly created source-located LLB vertices: %#v", def.Source.Locations)
+	}
+}
+
 func TestWithSourceLocationScopesAllCompositeVertices(t *testing.T) {
 	source := llb.NewSourceMap(nil, "composite.custom", "custom", []byte("workdir /work\nrun true"))
 	rng := &pb.Range{
