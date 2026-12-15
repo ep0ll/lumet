@@ -49,8 +49,9 @@ type copyAddConfig struct {
 }
 
 // Copy copies files, directories, or io.Reader inline sources into the image
-// filesystem (Dockerfile COPY).
-func Copy(src dfcopy.Source, dest dfcopy.Destination, opts dfcopy.Options) Instruction {
+// filesystem (Dockerfile COPY). llbOpts apply to the COPY FileOp and, with
+// Link enabled, its MergeOp; they do not annotate internal source-preparation vertices.
+func Copy(src dfcopy.Source, dest dfcopy.Destination, opts dfcopy.Options, llbOpts ...llb.ConstraintsOpt) Instruction {
 	return InstructionFunc(func(ctx context.Context, s *State) error {
 		inlines := make([]inlineContent, len(src.Inlines))
 		for i, in := range src.Inlines {
@@ -68,13 +69,15 @@ func Copy(src dfcopy.Source, dest dfcopy.Destination, opts dfcopy.Options) Instr
 			link:            opts.Link,
 			excludePatterns: slices.Clone(opts.Exclude),
 			parents:         opts.Parents,
-		})
+		}, llbOpts)
 	})
 }
 
 // Add adds files, URLs, Git repositories, or io.Reader inline sources into the
-// image filesystem (Dockerfile ADD).
-func Add(src add.Source, dest add.Destination, opts add.Options) Instruction {
+// image filesystem (Dockerfile ADD). llbOpts apply to the ADD FileOp and, with
+// Link enabled, its MergeOp; they do not annotate internal source-fetch or
+// source-preparation vertices.
+func Add(src add.Source, dest add.Destination, opts add.Options, llbOpts ...llb.ConstraintsOpt) Instruction {
 	return InstructionFunc(func(ctx context.Context, s *State) error {
 		inlines := make([]inlineContent, len(src.Inlines))
 		for i, in := range src.Inlines {
@@ -92,11 +95,11 @@ func Add(src add.Source, dest add.Destination, opts add.Options) Instruction {
 			keepGitDir:      opts.KeepGitDir,
 			checksum:        opts.Checksum,
 			unpack:          opts.Unpack,
-		})
+		}, llbOpts)
 	})
 }
 
-func dispatchCopyAdd(ctx context.Context, s *State, cfg copyAddConfig) error {
+func dispatchCopyAdd(ctx context.Context, s *State, cfg copyAddConfig, llbOpts []llb.ConstraintsOpt) error {
 	if len(cfg.paths) == 0 && len(cfg.inlines) == 0 {
 		return errors.New("at least one source path or reader is required")
 	}
@@ -225,6 +228,9 @@ func dispatchCopyAdd(ctx context.Context, s *State, cfg copyAddConfig) error {
 				llb.WithCustomName(pgName),
 				llb.GitRef(gitRef.Ref),
 			}
+			for _, opt := range LLBConstraints(ctx) {
+				gitOptions = append(gitOptions, opt)
+			}
 			if s.GitAdvice {
 				gitOptions = append(gitOptions, llb.GitAdvice(true))
 			}
@@ -288,7 +294,16 @@ func dispatchCopyAdd(ctx context.Context, s *State, cfg copyAddConfig) error {
 					return err
 				}
 			}
-			st := llb.HTTP(src, llb.Filename(f), llb.WithCustomName(pgName), llb.Checksum(checksum), dfCmd(rawCmd))
+			httpOpts := []llb.HTTPOption{
+				llb.Filename(f),
+				llb.WithCustomName(pgName),
+				llb.Checksum(checksum),
+				dfCmd(rawCmd),
+			}
+			for _, opt := range LLBConstraints(ctx) {
+				httpOpts = append(httpOpts, opt)
+			}
+			st := llb.HTTP(src, httpOpts...)
 			var unpack bool
 			if cfg.unpack != nil {
 				unpack = *cfg.unpack
@@ -375,8 +390,10 @@ func dispatchCopyAdd(ctx context.Context, s *State, cfg copyAddConfig) error {
 		}
 		st := llb.Scratch().File(
 			llb.Mkfile(f, 0644, dt),
-			llb.WithCustomName("[internal] preparing inline reader"),
-			llb.Platform(s.Platform),
+			LLBConstraints(ctx,
+				llb.WithCustomName("[internal] preparing inline reader"),
+				llb.Platform(s.Platform),
+			)...,
 		)
 		opts := append([]llb.CopyOption{&llb.CopyInfo{
 			Mode:           chopt,
@@ -391,6 +408,8 @@ func dispatchCopyAdd(ctx context.Context, s *State, cfg copyAddConfig) error {
 		llb.WithCustomName(pgName),
 		dfCmd(rawCmd),
 	}
+	fileOpt = append(fileOpt, LLBConstraints(ctx)...)
+	fileOpt = append(fileOpt, llbOpts...)
 	if s.IgnoreCache {
 		fileOpt = append(fileOpt, llb.IgnoreCache)
 	}

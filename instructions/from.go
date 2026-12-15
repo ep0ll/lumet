@@ -20,15 +20,21 @@ import (
 
 const emptyImageName = "scratch"
 
-// From initializes a build stage from an image reference, "scratch", or a
-// previously registered stage name.
-func From(image string, opts from.Options) Instruction {
+// From initializes a build stage from an image reference, "scratch", a
+// previously registered stage, or a resolved named context. llbOpts are
+// applied to the llb.Image source vertex only when resolving an external image
+// directly. Scratch, inherited stages, and states returned by custom context
+// or image resolvers do not create a new image vertex here, so llbOpts are not
+// applied on those paths.
+func From(image string, opts from.Options, llbOpts ...llb.ConstraintsOpt) Instruction {
 	return InstructionFunc(func(ctx context.Context, s *State) error {
-		return applyFrom(ctx, s, image, opts)
+		return applyFrom(ctx, s, image, opts, llbOpts)
 	})
 }
 
 // FromScratch initializes a build stage from an empty scratch filesystem.
+// It does not emit an LLB source vertex, so there are no per-vertex constraints
+// to apply. Use From for external image references.
 func FromScratch(opts from.Options) Instruction {
 	return From(emptyImageName, opts)
 }
@@ -43,7 +49,7 @@ func FromStage(base *State, opts from.Options) Instruction {
 	})
 }
 
-func applyFrom(ctx context.Context, s *State, baseName string, opts from.Options) error {
+func applyFrom(ctx context.Context, s *State, baseName string, opts from.Options, llbOpts []llb.ConstraintsOpt) error {
 	// Expand any global ARGs in the base image name.
 	if expanded, _, err := s.ShellLex.ProcessWord(baseName, s.GlobalArgs); err == nil && expanded != "" {
 		baseName = expanded
@@ -134,6 +140,9 @@ func applyFrom(ctx context.Context, s *State, baseName string, opts from.Options
 		llb.WithCustomName(s.prefixCommand(rawCmd)),
 	}
 	imgOpts = append(imgOpts, opts.ImageOpts...)
+	for _, opt := range LLBConstraints(ctx, llbOpts...) {
+		imgOpts = append(imgOpts, opt)
+	}
 	s.LLB = llb.Image(baseName, imgOpts...)
 	s.Image = newEmptyImage(platform)
 	s.BaseImage = cloneDockerImage(s.Image)

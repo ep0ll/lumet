@@ -9,8 +9,9 @@ import (
 )
 
 // Workdir sets the working directory for subsequent instructions and creates it
-// in the LLB filesystem if it is not "/" (Dockerfile WORKDIR).
-func Workdir(dir string) Instruction {
+// in the LLB filesystem if it is not "/" (Dockerfile WORKDIR). llbOpts are
+// applied to the directory-creation FileOp when that operation is emitted.
+func Workdir(dir string, llbOpts ...llb.ConstraintsOpt) Instruction {
 	return InstructionFunc(func(ctx context.Context, s *State) error {
 		expanded, err := s.Expand(ctx, dir)
 		if err != nil {
@@ -42,6 +43,7 @@ func Workdir(dir string) Instruction {
 				llb.WithCustomName(s.prefixCommand(rawCmd)),
 				dfCmd(rawCmd),
 				llb.Platform(s.Platform),
+				LLBConstraints(ctx, llbOpts...)...,
 			)
 			withLayer = true
 		}
