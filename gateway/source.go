@@ -7,9 +7,9 @@ import (
 	"github.com/moby/buildkit/solver/pb"
 )
 
-// wrapSource attaches the given source ranges to err so BuildKit can print
+// WrapSource attaches the given source ranges to err so BuildKit can print
 // the offending lines. It returns err untouched when there is no source map.
-func wrapSource(err error, sm *llb.SourceMap, ranges []parser.Range) error {
+func WrapSource(err error, sm *llb.SourceMap, ranges []parser.Range) error {
 	if sm == nil {
 		return err
 	}

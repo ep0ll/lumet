@@ -6,6 +6,7 @@ import (
 
 	"github.com/containerd/platforms"
 	"github.com/ep0ll/lumet/frontend"
+	"github.com/ep0ll/lumet/gateway"
 	bresult "github.com/ep0ll/lumet/result"
 	"github.com/ep0ll/lumet/sbom"
 	"github.com/moby/buildkit/client/llb"
@@ -13,8 +14,6 @@ import (
 	"github.com/moby/buildkit/exporter/containerimage/exptypes"
 	"github.com/moby/buildkit/frontend/dockerfile/parser"
 	gwclient "github.com/moby/buildkit/frontend/gateway/client"
-	"github.com/moby/buildkit/solver/errdefs"
-	"github.com/moby/buildkit/solver/pb"
 	"github.com/moby/buildkit/solver/result"
 	dockerspec "github.com/moby/docker-image-spec/specs-go/v1"
 	ocispecs "github.com/opencontainers/image-spec/specs-go/v1"
@@ -161,29 +160,7 @@ func attachSource(err error, sm *llb.SourceMap) error {
 		return err
 	}
 	for _, l := range el.Locations {
-		err = wrapSource(err, sm, l)
+		err = gateway.WrapSource(err, sm, l)
 	}
 	return err
-}
-
-func wrapSource(err error, sm *llb.SourceMap, ranges []parser.Range) error {
-	if sm == nil {
-		return err
-	}
-	s := &errdefs.Source{
-		Info: &pb.SourceInfo{
-			Data:       sm.Data,
-			Filename:   sm.Filename,
-			Language:   sm.Language,
-			Definition: sm.Definition.ToPB(),
-		},
-		Ranges: make([]*pb.Range, 0, len(ranges)),
-	}
-	for _, r := range ranges {
-		s.Ranges = append(s.Ranges, &pb.Range{
-			Start: &pb.Position{Line: int32(r.Start.Line), Character: int32(r.Start.Character)},
-			End:   &pb.Position{Line: int32(r.End.Line), Character: int32(r.End.Character)},
-		})
-	}
-	return errdefs.WithSource(err, s)
 }

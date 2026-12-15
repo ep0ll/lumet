@@ -19,48 +19,35 @@ type subrequest struct {
 	run func(ctx context.Context) (*gwclient.Result, error)
 }
 
+func addSubrequest[T any](
+	all []subrequest,
+	def subrequests.Request,
+	fn func(context.Context) (*T, error),
+	toResult func(*T) (*gwclient.Result, error),
+) []subrequest {
+	if fn == nil {
+		return all
+	}
+	return append(all, subrequest{def, func(ctx context.Context) (*gwclient.Result, error) {
+		v, err := fn(ctx)
+		if err != nil || v == nil {
+			return nil, err
+		}
+		return toResult(v)
+	}})
+}
+
 // subrequests lists the subrequests h implements. It is the single source of
 // truth for both dispatching and the "describe" answer, so the two can never
 // disagree (the old describe() forgot lint).
 func (h RequestHandler) subrequests() []subrequest {
 	var all []subrequest
-
-	if f := h.Outline; f != nil {
-		all = append(all, subrequest{outline.SubrequestsOutlineDefinition, func(ctx context.Context) (*gwclient.Result, error) {
-			o, err := f(ctx)
-			if err != nil || o == nil {
-				return nil, err
-			}
-			return o.ToResult()
-		}})
-	}
-	if f := h.ListTargets; f != nil {
-		all = append(all, subrequest{targets.SubrequestsTargetsDefinition, func(ctx context.Context) (*gwclient.Result, error) {
-			t, err := f(ctx)
-			if err != nil || t == nil {
-				return nil, err
-			}
-			return t.ToResult()
-		}})
-	}
-	if f := h.Lint; f != nil {
-		all = append(all, subrequest{lint.SubrequestLintDefinition, func(ctx context.Context) (*gwclient.Result, error) {
-			l, err := f(ctx)
-			if err != nil || l == nil {
-				return nil, err
-			}
-			return l.ToResult(nil)
-		}})
-	}
-	if f := h.ConvertLLB; f != nil {
-		all = append(all, subrequest{convertllb.SubrequestConvertLLBDefinition, func(ctx context.Context) (*gwclient.Result, error) {
-			c, err := f(ctx)
-			if err != nil || c == nil {
-				return nil, err
-			}
-			return c.ToResult()
-		}})
-	}
+	all = addSubrequest(all, outline.SubrequestsOutlineDefinition, h.Outline, (*outline.Outline).ToResult)
+	all = addSubrequest(all, targets.SubrequestsTargetsDefinition, h.ListTargets, (*targets.List).ToResult)
+	all = addSubrequest(all, lint.SubrequestLintDefinition, h.Lint, func(l *lint.LintResults) (*gwclient.Result, error) {
+		return l.ToResult(nil)
+	})
+	all = addSubrequest(all, convertllb.SubrequestConvertLLBDefinition, h.ConvertLLB, (*convertllb.Result).ToResult)
 	return all
 }
 

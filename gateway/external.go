@@ -73,5 +73,5 @@ func (fe *ExternalFrontend) annotate(err error, sm *llb.SourceMap) error {
 	if fe.Loc == nil {
 		return errors.Wrapf(err, "failed with %s = %s", KeySyntaxArg, fe.Cmdline)
 	}
-	return wrapSource(err, sm, fe.Loc)
+	return WrapSource(err, sm, fe.Loc)
 }
