@@ -314,6 +314,38 @@ func TestWithSourceLocationScopesAddSourceAndFileOps(t *testing.T) {
 	}
 }
 
+func TestWithSourceLocationScopesAddGitAndFileOps(t *testing.T) {
+	sourceBytes := []byte("ADD https://example.invalid/repo.git#main /opt")
+	source := llb.NewSourceMap(nil, "add-git.custom", "custom", sourceBytes)
+	rng := &pb.Range{
+		Start: &pb.Position{Line: 1, Character: 1},
+		End:   &pb.Position{Line: 1, Character: int32(len(sourceBytes) + 1)},
+	}
+	s := NewState()
+	instr := WithSourceLocation(
+		Add(
+			dfadd.Src("https://example.invalid/repo.git#main"),
+			dfadd.Dest("/opt"),
+			dfadd.Options{},
+		),
+		source,
+		rng,
+	)
+	if err := instr.Apply(context.Background(), s); err != nil {
+		t.Fatalf("apply scoped Git ADD: %v", err)
+	}
+
+	def, err := s.LLB.Marshal(context.Background())
+	if err != nil {
+		t.Fatalf("marshal LLB: %v", err)
+	}
+	assertSourceLocation(t, def, "add-git.custom", rng)
+	kinds := sourceLocatedOpKinds(t, def)
+	if kinds["file"] != 1 || kinds["source"] != 1 {
+		t.Fatalf("scoped source location should annotate both ADD's FileOp and Git source vertex; got %#v", kinds)
+	}
+}
+
 func TestCopyLinkConstraintsAnnotateCopyAndMergeVertices(t *testing.T) {
 	source := llb.NewSourceMap(nil, "copy-link.custom", "custom", []byte("copy inline.txt /copy.txt"))
 	rng := &pb.Range{
