@@ -7,10 +7,11 @@ import (
 
 	gwclient "github.com/moby/buildkit/frontend/gateway/client"
 	"github.com/moby/buildkit/frontend/subrequests"
+	"github.com/moby/buildkit/frontend/subrequests/convertllb"
 	lint "github.com/moby/buildkit/frontend/subrequests/lint"
 	outline "github.com/moby/buildkit/frontend/subrequests/outline"
 	targets "github.com/moby/buildkit/frontend/subrequests/targets"
-	"github.com/pkg/errors"
+	"github.com/moby/buildkit/solver/errdefs"
 )
 
 type subrequest struct {
@@ -51,23 +52,38 @@ func (h RequestHandler) subrequests() []subrequest {
 			return l.ToResult(nil)
 		}})
 	}
+	if f := h.ConvertLLB; f != nil {
+		all = append(all, subrequest{convertllb.SubrequestConvertLLBDefinition, func(ctx context.Context) (*gwclient.Result, error) {
+			c, err := f(ctx)
+			if err != nil || c == nil {
+				return nil, err
+			}
+			return c.ToResult()
+		}})
+	}
 	return all
 }
 
-// runSubrequest executes the subrequest called name.
-func (h RequestHandler) runSubrequest(ctx context.Context, name string) (*gwclient.Result, error) {
+// runSubrequest executes the subrequest called name. handled=false with a nil
+// error means AllowOther is true and the request should fall through to Build.
+func (h RequestHandler) runSubrequest(ctx context.Context, name string) (*gwclient.Result, bool, error) {
 	all := h.subrequests()
 	if name == subrequests.RequestSubrequestsDescribe {
-		return describe(all)
+		res, err := describe(all)
+		return res, true, err
 	}
 	for _, s := range all {
 		if s.def.Name == name {
-			return s.run(ctx)
+			res, err := s.run(ctx)
+			return res, true, err
 		}
+	}
+	if h.AllowOther {
+		return nil, false, nil
 	}
 	// A known subrequest this frontend does not implement must not fall
 	// through to a full build.
-	return nil, errors.Errorf("unsupported request %q", name)
+	return nil, true, errdefs.NewUnsupportedSubrequestError(name)
 }
 
 func describe(all []subrequest) (*gwclient.Result, error) {

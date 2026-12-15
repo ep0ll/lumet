@@ -6,6 +6,7 @@ import (
 	"github.com/moby/buildkit/client/llb"
 	"github.com/moby/buildkit/frontend/dockerfile/parser"
 	gwclient "github.com/moby/buildkit/frontend/gateway/client"
+	"github.com/moby/buildkit/frontend/subrequests/convertllb"
 	lint "github.com/moby/buildkit/frontend/subrequests/lint"
 	outline "github.com/moby/buildkit/frontend/subrequests/outline"
 	targets "github.com/moby/buildkit/frontend/subrequests/targets"
@@ -28,6 +29,8 @@ type RequestHandler struct {
 	Outline          func(ctx context.Context) (*outline.Outline, error)
 	ListTargets      func(ctx context.Context) (*targets.List, error)
 	Lint             func(ctx context.Context) (*lint.LintResults, error)
+	ConvertLLB       func(ctx context.Context) (*convertllb.Result, error)
+	AllowOther       bool
 	Build            func(ctx context.Context) (*gwclient.Result, error)
 }
 

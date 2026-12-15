@@ -89,8 +89,10 @@ func (g *gateway) HandleRequest(ctx context.Context, sm *llb.SourceMap, h Reques
 	}
 
 	if req := g.opts[KeyRequestID]; req != "" {
-		res, err := h.runSubrequest(ctx, req)
-		return res, true, err
+		res, handled, err := h.runSubrequest(ctx, req)
+		if handled || err != nil {
+			return res, handled, err
+		}
 	}
 
 	if h.Build == nil {
