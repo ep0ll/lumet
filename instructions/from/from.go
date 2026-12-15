@@ -41,4 +41,7 @@ type Options struct {
 
 	// ImageOpts passes extra llb.ImageOption values when pulling an external image.
 	ImageOpts []llb.ImageOption
+
+	// Constraints passes extra llb.ConstraintsOpt values (e.g. source locations).
+	Constraints []llb.ConstraintsOpt
 }

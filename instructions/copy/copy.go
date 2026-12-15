@@ -87,4 +87,7 @@ type Options struct {
 
 	// Parents preserves relative parent directory structure (supports /./ pivot).
 	Parents bool
+
+	// Constraints passes extra llb.ConstraintsOpt values (e.g. source locations).
+	Constraints []llb.ConstraintsOpt
 }

@@ -10,7 +10,7 @@ import (
 
 // Workdir sets the working directory for subsequent instructions and creates it
 // in the LLB filesystem if it is not "/" (Dockerfile WORKDIR).
-func Workdir(dir string) Instruction {
+func Workdir(dir string, opts ...llb.ConstraintsOpt) Instruction {
 	return InstructionFunc(func(ctx context.Context, s *State) error {
 		expanded, err := s.Expand(ctx, dir)
 		if err != nil {
@@ -37,11 +37,16 @@ func Workdir(dir string) Instruction {
 				mkdirOpts = append(mkdirOpts, llb.WithCreatedTime(*s.Epoch))
 			}
 			rawCmd := "WORKDIR " + slashWD
-			s.LLB = s.LLB.File(
-				llb.Mkdir(slashWD, 0755, mkdirOpts...),
+			fileOpts := []llb.ConstraintsOpt{
 				llb.WithCustomName(s.prefixCommand(rawCmd)),
 				dfCmd(rawCmd),
 				llb.Platform(s.Platform),
+			}
+			fileOpts = append(fileOpts, s.Constraints...)
+			fileOpts = append(fileOpts, opts...)
+			s.LLB = s.LLB.File(
+				llb.Mkdir(slashWD, 0755, mkdirOpts...),
+				fileOpts...,
 			)
 			withLayer = true
 		}

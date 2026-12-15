@@ -46,6 +46,7 @@ type copyAddConfig struct {
 	keepGitDir      *bool
 	checksum        string
 	unpack          *bool
+	constraints     []llb.ConstraintsOpt
 }
 
 // Copy copies files, directories, or io.Reader inline sources into the image
@@ -68,6 +69,7 @@ func Copy(src dfcopy.Source, dest dfcopy.Destination, opts dfcopy.Options) Instr
 			link:            opts.Link,
 			excludePatterns: slices.Clone(opts.Exclude),
 			parents:         opts.Parents,
+			constraints:     opts.Constraints,
 		})
 	})
 }
@@ -92,6 +94,7 @@ func Add(src add.Source, dest add.Destination, opts add.Options) Instruction {
 			keepGitDir:      opts.KeepGitDir,
 			checksum:        opts.Checksum,
 			unpack:          opts.Unpack,
+			constraints:     opts.Constraints,
 		})
 	})
 }
@@ -394,6 +397,8 @@ func dispatchCopyAdd(ctx context.Context, s *State, cfg copyAddConfig) error {
 	if s.IgnoreCache {
 		fileOpt = append(fileOpt, llb.IgnoreCache)
 	}
+	fileOpt = append(fileOpt, s.Constraints...)
+	fileOpt = append(fileOpt, cfg.constraints...)
 
 	if (s.LLBCaps == nil || s.LLBCaps.Supports(pb.CapMergeOp) == nil) && cfg.link && cfg.chmod == "" {
 		pgID := identity.NewID()

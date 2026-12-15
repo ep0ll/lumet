@@ -246,4 +246,5 @@ type Options struct {
 	Devices     []Device
 	IgnoreCache bool
 	CustomName  string
+	Constraints []llb.ConstraintsOpt
 }

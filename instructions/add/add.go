@@ -5,6 +5,8 @@ import (
 	"bytes"
 	"io"
 	"strings"
+
+	"github.com/moby/buildkit/client/llb"
 )
 
 // InlineSource represents an in-memory or streamed file source backed by an io.Reader.
@@ -85,4 +87,7 @@ type Options struct {
 
 	// Unpack controls archive extraction (defaults to true for local archives, false for HTTP).
 	Unpack *bool
+
+	// Constraints passes extra llb.ConstraintsOpt values (e.g. source locations).
+	Constraints []llb.ConstraintsOpt
 }

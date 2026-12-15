@@ -151,6 +151,12 @@ func dispatchRun(ctx context.Context, s *State, cmd run.Command, opts run.Option
 	maskedEnv := withSecretEnvMask(opts.Mounts, env)
 	displayName := s.prefixCommand(processCmdEnv(s.ShellLex, rawCmd, maskedEnv))
 	runOpts = append(runOpts, llb.WithCustomName(displayName))
+	for _, c := range s.Constraints {
+		runOpts = append(runOpts, c)
+	}
+	for _, c := range opts.Constraints {
+		runOpts = append(runOpts, c)
+	}
 
 	s.LLB = s.LLB.Run(runOpts...).Root()
 	s.CommitHistory("RUN "+runCommandString(args, s.StageArgs, env), true)

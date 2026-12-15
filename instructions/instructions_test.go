@@ -15,6 +15,7 @@ import (
 	"github.com/ep0ll/lumet/instructions/healthcheck"
 	"github.com/ep0ll/lumet/instructions/run"
 	"github.com/moby/buildkit/client/llb"
+	"github.com/moby/buildkit/frontend/dockerfile/parser"
 	"github.com/moby/buildkit/solver/pb"
 	dockerspec "github.com/moby/docker-image-spec/specs-go/v1"
 	ocispecs "github.com/opencontainers/image-spec/specs-go/v1"
@@ -505,5 +506,36 @@ func TestRunMountsNetworkSecurityDevices(t *testing.T) {
 	}
 	if !foundExec {
 		t.Fatalf("expected ExecOp in marshaled LLB")
+	}
+}
+
+func TestWithConstraintsAndLocation(t *testing.T) {
+	ctx := context.Background()
+	sm := llb.NewSourceMap(nil, "Dockerfile", "dockerfile", []byte("FROM alpine:latest\nWORKDIR /app\nRUN echo hi\n"))
+
+	s, err := instructions.BuildStage(ctx, []instructions.Instruction{
+		instructions.WithLocation(instructions.From("alpine:latest", from.Options{}), sm, parser.Range{
+			Start: parser.Position{Line: 1, Character: 0},
+			End:   parser.Position{Line: 1, Character: 18},
+		}),
+		instructions.WithLocation(instructions.Workdir("/app"), sm, parser.Range{
+			Start: parser.Position{Line: 2, Character: 0},
+			End:   parser.Position{Line: 2, Character: 12},
+		}),
+		instructions.WithConstraints(instructions.Run(run.Shell("echo hi"), run.Options{}), llb.WithCustomName("custom-run")),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(s.Constraints) != 0 {
+		t.Fatalf("expected s.Constraints to be restored, got %d", len(s.Constraints))
+	}
+
+	def, err := s.LLB.Marshal(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if def.Source == nil || len(def.Source.Locations) == 0 {
+		t.Fatalf("expected source locations on marshaled LLB definition, got %+v", def.Source)
 	}
 }

@@ -6,6 +6,10 @@ package instructions
 
 import (
 	"context"
+
+	"github.com/moby/buildkit/client/llb"
+	"github.com/moby/buildkit/frontend/dockerfile/parser"
+	"github.com/moby/buildkit/solver/pb"
 )
 
 // Instruction applies a single build step to a State, updating its LLB state,
@@ -45,4 +49,34 @@ func BuildStage(ctx context.Context, instrs []Instruction, opts ...StateOption) 
 		return nil, err
 	}
 	return s, nil
+}
+
+// WithConstraints wraps instr so that opts are attached to any LLB operations
+// it emits. Previous constraints on s are preserved and restored after Apply.
+func WithConstraints(instr Instruction, opts ...llb.ConstraintsOpt) Instruction {
+	if instr == nil || len(opts) == 0 {
+		return instr
+	}
+	return InstructionFunc(func(ctx context.Context, s *State) error {
+		prev := s.Constraints
+		s.Constraints = append(append([]llb.ConstraintsOpt(nil), prev...), opts...)
+		defer func() { s.Constraints = prev }()
+		return instr.Apply(ctx, s)
+	})
+}
+
+// WithLocation wraps instr with a source location constraint from sm and
+// ranges, so BuildKit can map LLB operations back to source lines.
+func WithLocation(instr Instruction, sm *llb.SourceMap, ranges ...parser.Range) Instruction {
+	if instr == nil || sm == nil || len(ranges) == 0 {
+		return instr
+	}
+	locs := make([]*pb.Range, 0, len(ranges))
+	for _, r := range ranges {
+		locs = append(locs, &pb.Range{
+			Start: &pb.Position{Line: int32(r.Start.Line), Character: int32(r.Start.Character)},
+			End:   &pb.Position{Line: int32(r.End.Line), Character: int32(r.End.Character)},
+		})
+	}
+	return WithConstraints(instr, sm.Location(locs))
 }

@@ -103,6 +103,7 @@ type State struct {
 
 	PrefixPlatform bool
 	CmdIndex       int
+	Constraints    []llb.ConstraintsOpt
 	CmdTotal       int
 	CmdIsOnBuild   bool
 	WorkdirSet     bool

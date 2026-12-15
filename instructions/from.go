@@ -134,6 +134,12 @@ func applyFrom(ctx context.Context, s *State, baseName string, opts from.Options
 		llb.WithCustomName(s.prefixCommand(rawCmd)),
 	}
 	imgOpts = append(imgOpts, opts.ImageOpts...)
+	for _, c := range s.Constraints {
+		imgOpts = append(imgOpts, c)
+	}
+	for _, c := range opts.Constraints {
+		imgOpts = append(imgOpts, c)
+	}
 	s.LLB = llb.Image(baseName, imgOpts...)
 	s.Image = newEmptyImage(platform)
 	s.BaseImage = cloneDockerImage(s.Image)
