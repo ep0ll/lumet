@@ -38,6 +38,6 @@ cabi/build/
 *.so
 *.dll
 
-# Generated Rust ABI sources are maintained in ep0ll/lumet-rs.
+# Generated Rust ABI sources are maintained in dexnore/lumet-rs.
 cabi/rust/
 

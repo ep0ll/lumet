@@ -7,8 +7,8 @@ package main
 */
 import "C"
 import (
-	rt "github.com/ep0ll/lumet/cabi/runtime"
-	pkg "github.com/ep0ll/lumet/context/namedcontext"
+	rt "github.com/dexnore/lumet/cabi/runtime"
+	pkg "github.com/dexnore/lumet/context/namedcontext"
 	v1 "github.com/opencontainers/image-spec/specs-go/v1"
 	"unsafe"
 )

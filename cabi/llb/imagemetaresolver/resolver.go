@@ -7,7 +7,7 @@ package main
 */
 import "C"
 import (
-	rt "github.com/ep0ll/lumet/cabi/runtime"
+	rt "github.com/dexnore/lumet/cabi/runtime"
 	pkg "github.com/moby/buildkit/client/llb/imagemetaresolver"
 	v1 "github.com/opencontainers/image-spec/specs-go/v1"
 	"unsafe"

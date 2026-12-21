@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"path"
 
-	"github.com/ep0ll/lumet/context/archive"
-	"github.com/ep0ll/lumet/context/llbutil"
+	"github.com/dexnore/lumet/context/archive"
+	"github.com/dexnore/lumet/context/llbutil"
 	"github.com/moby/buildkit/client/llb"
 	"github.com/moby/buildkit/frontend/dockerui"
 	gwclient "github.com/moby/buildkit/frontend/gateway/client"

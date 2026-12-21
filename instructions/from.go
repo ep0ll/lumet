@@ -9,7 +9,7 @@ import (
 	"strings"
 
 	"github.com/containerd/platforms"
-	"github.com/ep0ll/lumet/instructions/from"
+	"github.com/dexnore/lumet/instructions/from"
 	"github.com/moby/buildkit/client/llb"
 	"github.com/moby/buildkit/client/llb/sourceresolver"
 	dfcommand "github.com/moby/buildkit/frontend/dockerfile/command"

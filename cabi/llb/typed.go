@@ -9,7 +9,7 @@ import "C"
 import (
 	"unsafe"
 
-	rt "github.com/ep0ll/lumet/cabi/runtime"
+	rt "github.com/dexnore/lumet/cabi/runtime"
 	pkg "github.com/moby/buildkit/client/llb"
 	"github.com/moby/buildkit/solver/pb"
 	"google.golang.org/protobuf/proto"

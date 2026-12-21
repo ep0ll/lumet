@@ -3,9 +3,9 @@ package context
 import (
 	"context"
 
-	"github.com/ep0ll/lumet/context/loader"
-	"github.com/ep0ll/lumet/context/lumet"
-	"github.com/ep0ll/lumet/context/namedcontext"
+	"github.com/dexnore/lumet/context/loader"
+	"github.com/dexnore/lumet/context/lumet"
+	"github.com/dexnore/lumet/context/namedcontext"
 	"github.com/moby/buildkit/client/llb"
 )
 

@@ -4,10 +4,10 @@ import (
 	"context"
 	"testing"
 
-	"github.com/ep0ll/lumet/instructions"
-	"github.com/ep0ll/lumet/instructions/from"
-	"github.com/ep0ll/lumet/instructions/run"
-	"github.com/ep0ll/lumet/instructions/subrequests"
+	"github.com/dexnore/lumet/instructions"
+	"github.com/dexnore/lumet/instructions/from"
+	"github.com/dexnore/lumet/instructions/run"
+	"github.com/dexnore/lumet/instructions/subrequests"
 )
 
 func TestSubrequests(t *testing.T) {

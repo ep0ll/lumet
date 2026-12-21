@@ -7,7 +7,7 @@ package main
 */
 import "C"
 import (
-	rt "github.com/ep0ll/lumet/cabi/runtime"
+	rt "github.com/dexnore/lumet/cabi/runtime"
 	llb "github.com/moby/buildkit/client/llb"
 	pkg "github.com/moby/buildkit/client/llb/llbbuild"
 	"unsafe"

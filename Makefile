@@ -5,10 +5,10 @@ GRPCCLIENT_PKG ?= ./...
 GRPCCLIENT_DIR ?= $(BUILDKIT_DIR)/frontend/gateway/grpcclient
 
 INSTRUCTIONS_PKG ?= ./instructions/...
-INSTRUCTIONS_BASE ?= github.com/ep0ll/lumet/instructions
+INSTRUCTIONS_BASE ?= github.com/dexnore/lumet/instructions
 
 CONTEXT_PKG ?= ./context/...
-CONTEXT_BASE ?= github.com/ep0ll/lumet/context
+CONTEXT_BASE ?= github.com/dexnore/lumet/context
 
 CABI_DIR := ./cabi
 TS_DIR := ./ts/gen

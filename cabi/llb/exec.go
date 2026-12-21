@@ -8,7 +8,7 @@ package main
 import "C"
 import (
 	context "context"
-	rt "github.com/ep0ll/lumet/cabi/runtime"
+	rt "github.com/dexnore/lumet/cabi/runtime"
 	pkg "github.com/moby/buildkit/client/llb"
 	net "net"
 	"unsafe"

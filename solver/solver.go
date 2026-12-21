@@ -3,8 +3,8 @@ package solver
 import (
 	"context"
 
-	"github.com/ep0ll/lumet/frontend"
-	"github.com/ep0ll/lumet/gateway"
+	"github.com/dexnore/lumet/frontend"
+	"github.com/dexnore/lumet/gateway"
 	gwclient "github.com/moby/buildkit/frontend/gateway/client"
 )
 

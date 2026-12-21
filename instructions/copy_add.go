@@ -12,8 +12,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/ep0ll/lumet/instructions/add"
-	dfcopy "github.com/ep0ll/lumet/instructions/copy"
+	"github.com/dexnore/lumet/instructions/add"
+	dfcopy "github.com/dexnore/lumet/instructions/copy"
 	"github.com/moby/buildkit/client/llb"
 	"github.com/moby/buildkit/frontend/dockerfile/dfgitutil"
 	"github.com/moby/buildkit/identity"

@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/ep0ll/lumet/instructions/healthcheck"
+	"github.com/dexnore/lumet/instructions/healthcheck"
 	dockerspec "github.com/moby/docker-image-spec/specs-go/v1"
 	"github.com/pkg/errors"
 )

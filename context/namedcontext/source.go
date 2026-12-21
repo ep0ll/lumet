@@ -3,8 +3,8 @@ package namedcontext
 import (
 	"context"
 
-	"github.com/ep0ll/lumet/context/loader"
-	"github.com/ep0ll/lumet/frontend"
+	"github.com/dexnore/lumet/context/loader"
+	"github.com/dexnore/lumet/frontend"
 	"github.com/moby/buildkit/client/llb"
 	dockerspec "github.com/moby/docker-image-spec/specs-go/v1"
 	"github.com/pkg/errors"

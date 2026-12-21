@@ -1,6 +1,6 @@
 package frontend
 
-import "github.com/ep0ll/lumet/frontend/config"
+import "github.com/dexnore/lumet/frontend/config"
 
 type settings struct {
 	parsers       []config.Parser

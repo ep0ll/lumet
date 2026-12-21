@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"github.com/distribution/reference"
-	"github.com/ep0ll/lumet/frontend"
+	"github.com/dexnore/lumet/frontend"
 	"github.com/moby/buildkit/client/llb"
 	"github.com/moby/buildkit/client/llb/sourceresolver"
 	"github.com/moby/buildkit/util/imageutil"

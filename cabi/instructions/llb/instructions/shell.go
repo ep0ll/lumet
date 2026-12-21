@@ -7,8 +7,8 @@ package main
 */
 import "C"
 import (
-	rt "github.com/ep0ll/lumet/cabi/runtime"
-	pkg "github.com/ep0ll/lumet/instructions"
+	rt "github.com/dexnore/lumet/cabi/runtime"
+	pkg "github.com/dexnore/lumet/instructions"
 	"unsafe"
 )
 

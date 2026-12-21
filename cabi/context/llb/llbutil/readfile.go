@@ -8,8 +8,8 @@ package main
 import "C"
 import (
 	context "context"
-	rt "github.com/ep0ll/lumet/cabi/runtime"
-	pkg "github.com/ep0ll/lumet/context/llbutil"
+	rt "github.com/dexnore/lumet/cabi/runtime"
+	pkg "github.com/dexnore/lumet/context/llbutil"
 	client "github.com/moby/buildkit/frontend/gateway/client"
 	"unsafe"
 )

@@ -4,9 +4,9 @@ import (
 	"bytes"
 	"context"
 
-	"github.com/ep0ll/lumet/context/llbutil"
-	"github.com/ep0ll/lumet/context/localoutput"
-	"github.com/ep0ll/lumet/frontend"
+	"github.com/dexnore/lumet/context/llbutil"
+	"github.com/dexnore/lumet/context/localoutput"
+	"github.com/dexnore/lumet/frontend"
 	"github.com/moby/buildkit/client/llb"
 	gwclient "github.com/moby/buildkit/frontend/gateway/client"
 	dockerspec "github.com/moby/docker-image-spec/specs-go/v1"

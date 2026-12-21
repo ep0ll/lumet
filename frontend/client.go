@@ -6,8 +6,8 @@ package frontend
 import (
 	"slices"
 
-	"github.com/ep0ll/lumet/frontend/config"
-	"github.com/ep0ll/lumet/frontend/resolver"
+	"github.com/dexnore/lumet/frontend/config"
+	"github.com/dexnore/lumet/frontend/resolver"
 	gwclient "github.com/moby/buildkit/frontend/gateway/client"
 )
 

@@ -7,10 +7,10 @@ package main
 */
 import "C"
 import (
-	rt "github.com/ep0ll/lumet/cabi/runtime"
-	loader "github.com/ep0ll/lumet/context/loader"
-	pkg "github.com/ep0ll/lumet/context/namedcontext"
-	frontend "github.com/ep0ll/lumet/frontend"
+	rt "github.com/dexnore/lumet/cabi/runtime"
+	loader "github.com/dexnore/lumet/context/loader"
+	pkg "github.com/dexnore/lumet/context/namedcontext"
+	frontend "github.com/dexnore/lumet/frontend"
 	"unsafe"
 )
 

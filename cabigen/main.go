@@ -140,7 +140,7 @@ import "C"
 import (
 	"context"
 	"unsafe"
-	rt "github.com/ep0ll/lumet/cabi/runtime"
+	rt "github.com/dexnore/lumet/cabi/runtime"
 )
 
 //export {{.Prefix}}_handle_free
@@ -196,7 +196,7 @@ import (
 	"errors"
 	{{- end}}
 
-	rt "github.com/ep0ll/lumet/cabi/runtime"
+	rt "github.com/dexnore/lumet/cabi/runtime"
 	{{- if eq .PkgName "llb"}}
 	pkg "{{.PkgImport}}"
 	{{- end}}
@@ -317,7 +317,7 @@ import (
 	"reflect"
 	"strings"
 
-	rt "github.com/ep0ll/lumet/cabi/runtime"
+	rt "github.com/dexnore/lumet/cabi/runtime"
 	pkg "{{.PkgImport}}"
 )
 
@@ -475,7 +475,7 @@ import "C"
 import (
 	"unsafe"
 	{{- if or .Funcs .Vars}}
-	rt "github.com/ep0ll/lumet/cabi/runtime"
+	rt "github.com/dexnore/lumet/cabi/runtime"
 	pkg "{{.PkgImport}}"
 	{{- end}}
 	{{- range .Imports}}

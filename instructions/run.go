@@ -10,7 +10,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/ep0ll/lumet/instructions/run"
+	"github.com/dexnore/lumet/instructions/run"
 	"github.com/moby/buildkit/client/llb"
 	"github.com/moby/buildkit/frontend/dockerfile/shell"
 	"github.com/moby/buildkit/solver/pb"

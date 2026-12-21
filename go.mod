@@ -1,4 +1,4 @@
-module github.com/ep0ll/lumet
+module github.com/dexnore/lumet
 
 go 1.27
 

@@ -10,7 +10,7 @@ import "C"
 import (
 	"context"
 	"unsafe"
-	rt "github.com/ep0ll/lumet/cabi/runtime"
+	rt "github.com/dexnore/lumet/cabi/runtime"
 )
 
 //export llb_instructions_handle_free

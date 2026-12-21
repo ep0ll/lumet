@@ -3,8 +3,8 @@ package namedcontext
 import (
 	"strings"
 
-	"github.com/ep0ll/lumet/context/loader"
-	"github.com/ep0ll/lumet/frontend"
+	"github.com/dexnore/lumet/context/loader"
+	"github.com/dexnore/lumet/frontend"
 	"github.com/pkg/errors"
 )
 

@@ -11,7 +11,7 @@ import "C"
 import (
 	"unsafe"
 
-	rt "github.com/ep0ll/lumet/cabi/runtime"
+	rt "github.com/dexnore/lumet/cabi/runtime"
 )
 
 //export llb_sourceresolver_bytes_data

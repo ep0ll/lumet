@@ -4,7 +4,7 @@ import (
 	"context"
 	"maps"
 
-	"github.com/ep0ll/lumet/gateway"
+	"github.com/dexnore/lumet/gateway"
 	"github.com/moby/buildkit/frontend/gateway/client"
 	gwpb "github.com/moby/buildkit/frontend/gateway/pb"
 	"github.com/moby/buildkit/solver/pb"

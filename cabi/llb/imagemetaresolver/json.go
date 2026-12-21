@@ -14,7 +14,7 @@ import (
 	"reflect"
 	"strings"
 
-	rt "github.com/ep0ll/lumet/cabi/runtime"
+	rt "github.com/dexnore/lumet/cabi/runtime"
 	pkg "github.com/moby/buildkit/client/llb/imagemetaresolver"
 )
 

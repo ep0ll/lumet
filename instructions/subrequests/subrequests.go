@@ -8,7 +8,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/ep0ll/lumet/instructions"
+	"github.com/dexnore/lumet/instructions"
 	"github.com/moby/buildkit/frontend/dockerfile/linter"
 	"github.com/moby/buildkit/frontend/subrequests/convertllb"
 	"github.com/moby/buildkit/frontend/subrequests/lint"

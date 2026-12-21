@@ -7,10 +7,10 @@ package main
 */
 import "C"
 import (
-	rt "github.com/ep0ll/lumet/cabi/runtime"
-	pkg "github.com/ep0ll/lumet/instructions"
-	add "github.com/ep0ll/lumet/instructions/add"
-	copy "github.com/ep0ll/lumet/instructions/copy"
+	rt "github.com/dexnore/lumet/cabi/runtime"
+	pkg "github.com/dexnore/lumet/instructions"
+	add "github.com/dexnore/lumet/instructions/add"
+	copy "github.com/dexnore/lumet/instructions/copy"
 	"unsafe"
 )
 

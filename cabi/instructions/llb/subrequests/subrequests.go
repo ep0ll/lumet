@@ -8,9 +8,9 @@ package main
 import "C"
 import (
 	context "context"
-	rt "github.com/ep0ll/lumet/cabi/runtime"
-	instructions "github.com/ep0ll/lumet/instructions"
-	pkg "github.com/ep0ll/lumet/instructions/subrequests"
+	rt "github.com/dexnore/lumet/cabi/runtime"
+	instructions "github.com/dexnore/lumet/instructions"
+	pkg "github.com/dexnore/lumet/instructions/subrequests"
 	"unsafe"
 )
 
